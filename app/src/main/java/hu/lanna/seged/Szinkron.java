@@ -26,15 +26,13 @@ final class Szinkron {
             if (j == null || !j.optBoolean("piszkos")) continue;
             String lid = j.optString("lid"), id = j.optString("id");
             int verzio = j.optInt("verzio");
-            JSONObject k = new JSONObject().put("forras", "Telefon");
+            JSONObject k = new JSONObject().put("lid", lid).put("jegyzet_id", id);
             if (j.optBoolean("torolt")) {
-                k.put("muvelet", "jegyzet_torles").put("muvelet_id", "tel-" + lid + "-torles").put("jegyzet_id", id);
-            } else if (id.isEmpty()) {
-                k.put("muvelet", "jegyzet_uj").put("muvelet_id", "tel-" + lid)
-                        .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"));
+                k.put("muvelet", "telefon_jegyzet_torles").put("muvelet_id", "tel-" + lid + "-torles");
             } else {
-                k.put("muvelet", "jegyzet_modositas").put("muvelet_id", "tel-" + lid + "-v" + verzio)
-                        .put("jegyzet_id", id).put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"));
+                k.put("muvelet", "telefon_jegyzet_ment").put("muvelet_id", "tel-" + lid + "-v" + verzio)
+                        .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"))
+                        .put("alap_modositva", j.optString("szerver_modositva"));
             }
             JSONObject v = Api.hiv(k); // nincs net: kivétel, a többit is később
             frissitHelyben(c, lid, verzio, v, j.optBoolean("torolt"));
@@ -54,8 +52,9 @@ final class Szinkron {
                         if (torles) continue;
                         String sid = v.optString("jegyzet_id");
                         if (!sid.isEmpty()) x.put("id", sid);
-                        boolean regi = v.optBoolean("ismetelt_keres");
-                        if (x.optInt("verzio") == kuldottVerzio && !regi) x.put("piszkos", false);
+                        String sm = v.optString("modositva");
+                        if (!sm.isEmpty()) x.put("szerver_modositva", sm);
+                        if (x.optInt("verzio") == kuldottVerzio) x.put("piszkos", false);
                         x.remove("hiba");
                     } else {
                         x.put("hiba", v.optString("hiba"));
@@ -97,7 +96,8 @@ final class Szinkron {
             }
             JSONObject s = sz.get(id);
             if (s == null) continue; // a szerveren már nincs (máshol törölték)
-            x.put("szoveg", s.optString("szoveg")).put("haz", s.optString("haz")).put("modositva", s.optString("modositva"));
+            x.put("szoveg", s.optString("szoveg")).put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
+                    .put("szerver_modositva", s.optString("modositva"));
             uj.put(x);
             megvan.put(id, true);
         }
@@ -106,7 +106,7 @@ final class Szinkron {
             JSONObject s = sz.get(id);
             uj.put(new JSONObject().put("lid", "s" + id).put("id", id).put("szoveg", s.optString("szoveg"))
                     .put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
-                    .put("piszkos", false).put("verzio", 0));
+                    .put("szerver_modositva", s.optString("modositva")).put("piszkos", false).put("verzio", 0));
         }
         Tar.ment(c, uj);
     }

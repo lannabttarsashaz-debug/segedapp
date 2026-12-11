@@ -82,6 +82,7 @@ final class Felvetelek {
             JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_feltoltes_kezdes")
                     .put("nev", nev).put("meret", meret).put("mime", mime));
             if (!v.optBoolean("siker")) throw new Exception(v.optString("hiba"));
+            if (v.optBoolean("kesz")) return true; // már fent van
             url = v.getString("url");
             p.edit().putString("felv_url_" + id, url).apply();
         }
