@@ -54,8 +54,11 @@ final class Felvetelek {
 
         String[] osz = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE,
                 MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.DATE_MODIFIED, MediaStore.Audio.Media.DURATION};
-        String hol = MediaStore.Audio.Media.RELATIVE_PATH + " LIKE ? AND " + MediaStore.Audio.Media.DATE_ADDED + " > ?";
-        String[] ertek = {"Recordings/%", String.valueOf(alap)};
+        // Új = a mappába is 19:40 után került, ÉS a tartalma is akkor készült (a régi fájl dátuma
+        // nem változik, ha csak hozzányúlnak, pl. másoláskor a telefon újra beolvassa).
+        String hol = MediaStore.Audio.Media.RELATIVE_PATH + " LIKE ? AND " + MediaStore.Audio.Media.DATE_ADDED + " > ? AND "
+                + MediaStore.Audio.Media.DATE_MODIFIED + " > ?";
+        String[] ertek = {"Recordings/%", String.valueOf(alap), String.valueOf(alap)};
         Uri gyujt = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         try (Cursor k = c.getContentResolver().query(gyujt, osz, hol, ertek, MediaStore.Audio.Media.DATE_ADDED)) {
             if (k == null) return;
