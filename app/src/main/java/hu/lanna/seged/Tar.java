@@ -129,4 +129,27 @@ final class Tar {
     static void mentHazak(Context c, JSONArray a) {
         p(c).edit().putString("hazak", a.toString()).apply();
     }
+
+    // ---- Hívók névsora: {id, nev, haz, szam, datum, piszkos, verzio} ----
+
+    static synchronized JSONArray nevsor(Context c) {
+        try { return new JSONArray(p(c).getString("nevsor", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    static synchronized void mentNevsor(Context c, JSONArray a) {
+        p(c).edit().putString("nevsor", a.toString()).apply();
+    }
+
+    /** Név/ház javítása a telefonon: helyben azonnal, a szerverre a következő szinkronnal. */
+    static synchronized void nevsorJavit(Context c, String id, String nev, String haz) {
+        JSONArray a = nevsor(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null || !id.equals(x.optString("id"))) continue;
+            try {
+                x.put("nev", nev).put("haz", haz).put("piszkos", true).put("verzio", x.optInt("verzio") + 1);
+            } catch (Exception ignored) { }
+        }
+        mentNevsor(c, a);
+    }
 }

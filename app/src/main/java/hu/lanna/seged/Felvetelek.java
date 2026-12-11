@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.CallLog;
 import android.provider.MediaStore;
 
 import org.json.JSONObject;
@@ -52,7 +53,7 @@ final class Felvetelek {
         long most = System.currentTimeMillis() / 1000;
 
         String[] osz = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE,
-                MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.DATE_MODIFIED};
+                MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.DATE_MODIFIED, MediaStore.Audio.Media.DURATION};
         String hol = MediaStore.Audio.Media.RELATIVE_PATH + " LIKE ? AND " + MediaStore.Audio.Media.DATE_ADDED + " > ?";
         String[] ertek = {"Recordings/%", String.valueOf(alap)};
         Uri gyujt = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
@@ -67,6 +68,8 @@ final class Felvetelek {
                 long modositva = k.getLong(4);
                 if (meret <= 0 || most - modositva < 20) continue; // még íródik
                 Uri fajl = ContentUris.withAppendedId(gyujt, k.getLong(0));
+                String szam = hivoSzama(c, modositva, k.getLong(5) / 1000);
+                if (szam != null) nev = "Hívás " + szam + " - " + nev;
                 if (feltolt(c, id, fajl, nev, meret, mime == null ? "audio/mpeg" : mime)) {
                     kesz.add(id);
                     p.edit().putStringSet("felv_kesz", new HashSet<>(kesz)).remove("felv_url_" + id).apply();
@@ -121,6 +124,37 @@ final class Felvetelek {
             }
         }
         return hol(url, meret) == -1;
+    }
+
+    static boolean vanHivasEngedely(Context c) {
+        return c.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Az órán felvett hívás száma: az a hívás a híváslistában, amelyik a felvétel idejére esik
+     * (a fájl az óráról kb. 1 perc alatt jön át, ezért 3 perc ráhagyás). Csak a nem mentett számoké,
+     * a névjegyek között lévőké nem kell.
+     */
+    static String hivoSzama(Context c, long vegeMp, long hosszMp) {
+        if (!vanHivasEngedely(c)) return null;
+        long ablakVege = vegeMp * 1000, ablakEleje = (vegeMp - Math.max(hosszMp, 0) - 180) * 1000;
+        String[] osz = {CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.CACHED_NAME};
+        String hol = CallLog.Calls.DATE + " < ? AND " + CallLog.Calls.DATE + " > ? AND " + CallLog.Calls.DURATION + " > 0";
+        String[] ertek = {String.valueOf(ablakVege), String.valueOf(ablakEleje - 3 * 3600 * 1000L)};
+        String legjobb = null, legNev = null;
+        long legAtfedes = 10000;
+        try (Cursor k = c.getContentResolver().query(CallLog.Calls.CONTENT_URI, osz, hol, ertek, null)) {
+            if (k == null) return null;
+            while (k.moveToNext()) {
+                long eleje = k.getLong(1), vege = eleje + k.getLong(2) * 1000;
+                long atfedes = Math.min(vege, ablakVege) - Math.max(eleje, ablakEleje);
+                if (atfedes > legAtfedes) { legAtfedes = atfedes; legjobb = k.getString(0); legNev = k.getString(3); }
+            }
+        } catch (SecurityException e) {
+            return null;
+        }
+        if (legjobb == null || (legNev != null && !legNev.trim().isEmpty())) return null;
+        return legjobb.replaceAll("[^0-9+]", "");
     }
 
     /** Hol tart a feltöltés: következő bájt; -1 = kész; -2 = érvénytelen. */

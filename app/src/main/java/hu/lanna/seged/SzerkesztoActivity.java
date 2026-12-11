@@ -128,42 +128,7 @@ public class SzerkesztoActivity extends Activity {
     }
 
     private void hazValaszto() {
-        List<String> minden = Tar.hazak(this);
-        LinearLayout doboz = new LinearLayout(this);
-        doboz.setOrientation(LinearLayout.VERTICAL);
-        int p = Kinezet.dp(this, 16);
-        doboz.setPadding(p, Kinezet.dp(this, 8), p, 0);
-        EditText szuro = new EditText(this);
-        szuro.setSingleLine(true);
-        doboz.addView(szuro);
-        ListView lista = new ListView(this);
-        List<String> lathato = new ArrayList<>();
-        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, lathato);
-        lista.setAdapter(ad);
-        doboz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Kinezet.dp(this, 380)));
-
-        Runnable szur = () -> {
-            String s = szuro.getText().toString().trim().toLowerCase(Locale.ROOT);
-            lathato.clear();
-            if (s.isEmpty()) lathato.add("Nincs ház");
-            for (String x : minden) if (s.isEmpty() || x.toLowerCase(Locale.ROOT).contains(s)) lathato.add(x);
-            ad.notifyDataSetChanged();
-        };
-        szur.run();
-        szuro.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { szur.run(); }
-            @Override public void afterTextChanged(Editable s) { }
-        });
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Ház").setView(doboz).create();
-        lista.setOnItemClickListener((pa, v, i, id) -> {
-            String val = lathato.get(i);
-            haz = "Nincs ház".equals(val) && szuro.getText().toString().trim().isEmpty() ? "" : val;
-            hazFelirat();
-            ment();
-            d.dismiss();
-        });
-        d.show();
+        HazValaszto.mutat(this, h -> { haz = h; hazFelirat(); ment(); });
     }
 
     @Override

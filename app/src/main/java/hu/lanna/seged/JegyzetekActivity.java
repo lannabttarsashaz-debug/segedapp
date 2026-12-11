@@ -62,9 +62,9 @@ public class JegyzetekActivity extends Activity {
         setContentView(gyoker);
 
         Felvetelek.kezdopont(this);
-        if (!Felvetelek.vanEngedely(this) && !Tar.p(this).getBoolean("engedely_kerve", false)) {
-            Tar.p(this).edit().putBoolean("engedely_kerve", true).apply();
-            requestPermissions(new String[]{Felvetelek.engedelyNeve()}, 1);
+        if (!Tar.p(this).getBoolean("engedely_kerve2", false)) { // hangfájlok + híváslista (a hívó számához), egyszer
+            Tar.p(this).edit().putBoolean("engedely_kerve2", true).apply();
+            requestPermissions(new String[]{Felvetelek.engedelyNeve(), android.Manifest.permission.READ_CALL_LOG}, 1);
         }
         SzinkronJob.utemez(this);
     }
@@ -105,6 +105,7 @@ public class JegyzetekActivity extends Activity {
             @Override public boolean onQueryTextChange(String q) { keres = q == null ? "" : q.trim(); mutat(); return true; }
         });
         k.setActionView(sv);
+        menu.add("Névsor").setOnMenuItemClickListener(m -> { startActivity(new Intent(this, NevsorActivity.class)); return true; });
         return true;
     }
 

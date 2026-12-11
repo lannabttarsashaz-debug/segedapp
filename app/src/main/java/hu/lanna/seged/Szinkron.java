@@ -15,6 +15,7 @@ final class Szinkron {
     /** Feltölti a telefonon változott jegyzeteket, majd letölti a szerver állapotát. */
     static synchronized void futtat(Context c) throws Exception {
         felkuld(c);
+        nevsorFelkuld(c);
         letolt(c);
         JegyzetWidget.frissit(c);
     }
@@ -72,6 +73,8 @@ final class Szinkron {
         JSONArray s = v.optJSONArray("jegyzetek");
         if (s == null) s = new JSONArray();
         osszefesul(c, s);
+        JSONArray n = v.optJSONArray("nevsor");
+        if (n != null) nevsorOsszefesul(c, n);
         JSONArray h = v.optJSONArray("hazak");
         if (h != null) Tar.mentHazak(c, h);
     }
@@ -109,5 +112,44 @@ final class Szinkron {
                     .put("szerver_modositva", s.optString("modositva")).put("piszkos", false).put("verzio", 0));
         }
         Tar.ment(c, uj);
+    }
+
+    static void nevsorFelkuld(Context c) throws Exception {
+        JSONArray a = Tar.nevsor(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null || !x.optBoolean("piszkos")) continue;
+            String id = x.optString("id");
+            int verzio = x.optInt("verzio");
+            JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_nevsor_ment")
+                    .put("muvelet_id", "nev-" + id + "-v" + verzio).put("id", id)
+                    .put("nev", x.optString("nev")).put("haz", x.optString("haz")));
+            if (v.optBoolean("siker")) nevsorTiszta(c, id, verzio);
+        }
+    }
+
+    private static synchronized void nevsorTiszta(Context c, String id, int verzio) throws Exception {
+        JSONArray a = Tar.nevsor(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x != null && id.equals(x.optString("id")) && x.optInt("verzio") == verzio) x.put("piszkos", false);
+        }
+        Tar.mentNevsor(c, a);
+    }
+
+    private static synchronized void nevsorOsszefesul(Context c, JSONArray szerver) throws Exception {
+        Map<String, JSONObject> helyi = new HashMap<>();
+        JSONArray a = Tar.nevsor(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x != null && x.optBoolean("piszkos")) helyi.put(x.optString("id"), x);
+        }
+        JSONArray uj = new JSONArray();
+        for (int i = 0; i < szerver.length(); i++) {
+            JSONObject s = szerver.getJSONObject(i);
+            JSONObject h = helyi.get(s.optString("id"));
+            uj.put(h != null ? h : s.put("piszkos", false).put("verzio", 0));
+        }
+        Tar.mentNevsor(c, uj);
     }
 }
