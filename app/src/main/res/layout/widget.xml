@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_gyoker"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@drawable/widget_hatter">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/w_cim"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Jegyzetek"
+            android:textColor="#4E3580"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/w_uj"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp"
+            android:background="@drawable/widget_gomb" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/w_s1" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="8dp" android:paddingBottom="4dp" android:textColor="#2B2238" android:textSize="15sp"
+        android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_s2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="4dp" android:paddingBottom="4dp" android:textColor="#2B2238" android:textSize="15sp"
+        android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_s3" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="4dp" android:paddingBottom="4dp" android:textColor="#2B2238" android:textSize="15sp"
+        android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

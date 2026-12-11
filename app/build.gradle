@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+// A háttérprogram (Társasházkezelés) címe. Ez a tároló privát, ezért lehet itt.
+def SZERVER = 'https://script.google.com/macros/s/AKfycbzgwRKKaB8xwtrAuYkhAWL6-AOvhFsd6CUPHCVY6OHQg8MIU__UkO6qb7JDfn7HAOw6rQ/exec'
+
+android {
+    namespace 'hu.lanna.seged'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'hu.lanna.seged'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        buildConfigField 'String', 'SZERVER', '"' + SZERVER + '"'
+    }
+    buildFeatures { buildConfig true }
+    // Saját, állandó aláíró kulcs: így minden új változat rátelepül a régire.
+    signingConfigs {
+        sajat {
+            storeFile file('seged.jks')
+            storePassword 'segedapp2026'
+            keyAlias 'seged'
+            keyPassword 'segedapp2026'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.sajat }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

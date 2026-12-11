@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="uj_jegyzet"
+        android:enabled="true"
+        android:icon="@drawable/ikon_jegyzet"
+        android:shortcutShortLabel="@string/uj_jegyzet">
+        <intent
+            android:action="hu.lanna.seged.UJ_JEGYZET"
+            android:targetPackage="hu.lanna.seged"
+            android:targetClass="hu.lanna.seged.SzerkesztoActivity" />
+    </shortcut>
+</shortcuts>

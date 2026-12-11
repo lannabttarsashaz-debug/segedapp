@@ -1,0 +1,144 @@
+package hu.lanna.seged;
+
+import android.Manifest;
+import android.content.ContentUris;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
+
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Az új hangfelvételek (telefon Recordings mappája, ide jönnek az óráról is) feltöltése a Drive-on
+ * a Hangjegyzetek mappába. Folytatható feltöltés: ha megszakad, onnan megy tovább, ahol abbamaradt.
+ * Csak az app első indítása után készült felvételeket viszi.
+ */
+final class Felvetelek {
+    private Felvetelek() {}
+
+    private static final int DARAB = 4 * 1024 * 1024; // 256 KB többszöröse kell
+
+    static String engedelyNeve() {
+        return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    static boolean vanEngedely(Context c) {
+        return c.checkSelfPermission(engedelyNeve()) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static void kezdopont(Context c) {
+        SharedPreferences p = Tar.p(c);
+        if (!p.contains("felv_alap")) p.edit().putLong("felv_alap", System.currentTimeMillis() / 1000).apply();
+    }
+
+    static synchronized void futtat(Context c) throws Exception {
+        if (!vanEngedely(c)) return;
+        kezdopont(c);
+        SharedPreferences p = Tar.p(c);
+        long alap = p.getLong("felv_alap", System.currentTimeMillis() / 1000);
+        Set<String> kesz = new HashSet<>(p.getStringSet("felv_kesz", new HashSet<>()));
+        long most = System.currentTimeMillis() / 1000;
+
+        String[] osz = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE,
+                MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.DATE_MODIFIED};
+        String hol = MediaStore.Audio.Media.RELATIVE_PATH + " LIKE ? AND " + MediaStore.Audio.Media.DATE_ADDED + " > ?";
+        String[] ertek = {"Recordings/%", String.valueOf(alap)};
+        Uri gyujt = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+        try (Cursor k = c.getContentResolver().query(gyujt, osz, hol, ertek, MediaStore.Audio.Media.DATE_ADDED)) {
+            if (k == null) return;
+            while (k.moveToNext()) {
+                String id = String.valueOf(k.getLong(0));
+                if (kesz.contains(id)) continue;
+                String nev = k.getString(1);
+                long meret = k.getLong(2);
+                String mime = k.getString(3);
+                long modositva = k.getLong(4);
+                if (meret <= 0 || most - modositva < 20) continue; // még íródik
+                Uri fajl = ContentUris.withAppendedId(gyujt, k.getLong(0));
+                if (feltolt(c, id, fajl, nev, meret, mime == null ? "audio/mpeg" : mime)) {
+                    kesz.add(id);
+                    p.edit().putStringSet("felv_kesz", new HashSet<>(kesz)).remove("felv_url_" + id).apply();
+                }
+            }
+        }
+    }
+
+    private static boolean feltolt(Context c, String id, Uri fajl, String nev, long meret, String mime) throws Exception {
+        SharedPreferences p = Tar.p(c);
+        String url = p.getString("felv_url_" + id, null);
+        if (url == null) {
+            JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_feltoltes_kezdes")
+                    .put("nev", nev).put("meret", meret).put("mime", mime));
+            if (!v.optBoolean("siker")) throw new Exception(v.optString("hiba"));
+            url = v.getString("url");
+            p.edit().putString("felv_url_" + id, url).apply();
+        }
+        long honnan = hol(url, meret);
+        if (honnan < 0) return true; // már kész
+        if (honnan == -2) { // lejárt a feltöltés: újrakezdjük
+            p.edit().remove("felv_url_" + id).apply();
+            return false;
+        }
+        try (InputStream be = c.getContentResolver().openInputStream(fajl)) {
+            if (be == null) return false;
+            long kihagy = honnan;
+            while (kihagy > 0) { long n = be.skip(kihagy); if (n <= 0) break; kihagy -= n; }
+            byte[] b = new byte[DARAB];
+            while (honnan < meret) {
+                int hossz = 0;
+                while (hossz < DARAB) {
+                    int n = be.read(b, hossz, DARAB - hossz);
+                    if (n <= 0) break;
+                    hossz += n;
+                }
+                if (hossz == 0) break;
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setRequestMethod("PUT");
+                h.setDoOutput(true);
+                h.setConnectTimeout(20000);
+                h.setReadTimeout(120000);
+                h.setFixedLengthStreamingMode(hossz);
+                h.setRequestProperty("Content-Range", "bytes " + honnan + "-" + (honnan + hossz - 1) + "/" + meret);
+                try (OutputStream o = h.getOutputStream()) { o.write(b, 0, hossz); }
+                int kod = h.getResponseCode();
+                h.disconnect();
+                if (kod == 200 || kod == 201) return true;
+                if (kod != 308) throw new IOException("Feltöltési hiba: " + kod);
+                honnan += hossz;
+            }
+        }
+        return hol(url, meret) == -1;
+    }
+
+    /** Hol tart a feltöltés: következő bájt; -1 = kész; -2 = érvénytelen. */
+    private static long hol(String url, long meret) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setRequestMethod("PUT");
+        h.setDoOutput(true);
+        h.setFixedLengthStreamingMode(0);
+        h.setRequestProperty("Content-Range", "bytes */" + meret);
+        h.getOutputStream().close();
+        int kod = h.getResponseCode();
+        String tartomany = h.getHeaderField("Range");
+        h.disconnect();
+        if (kod == 200 || kod == 201) return -1;
+        if (kod == 308) {
+            if (tartomany == null) return 0;
+            return Long.parseLong(tartomany.substring(tartomany.indexOf('-') + 1).trim()) + 1;
+        }
+        if (kod == 404 || kod == 410) return -2;
+        throw new IOException("Feltöltési hiba: " + kod);
+    }
+}
