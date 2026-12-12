@@ -29,7 +29,7 @@ public class JegyzetekActivity extends Activity {
 
     // Kira terve (960 széles minta) alapján, a képernyő szélességéhez mérve
     private static final float RACS_FENT = 0.31f, SOR_KOZ = 0.48f, CETLI = 0.5f;
-    private static final float SZ_BAL = 0.17f, SZ_JOBB = 0.16f, SZ_FENT = 0.31f, SZ_LENT = 0.22f;
+    private static final float SZ_BAL = 0.17f, SZ_JOBB = 0.16f, SZ_FENT = 0.22f, SZ_LENT = 0.22f;
     private static final int[] CETLIK = {R.drawable.cetli_1, R.drawable.cetli_3, R.drawable.cetli_3, R.drawable.cetli_2};
 
     @Override
@@ -240,7 +240,7 @@ public class JegyzetekActivity extends Activity {
         f.setText(fej.isEmpty() ? "…" : fej);
         f.setTypeface(fejBetu);
         f.setTextColor(Lap.SOTET_SZOVEG);
-        f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.042f);
+        f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.037f);
         f.setLineSpacing(0, 1.08f);
         f.setMaxLines(4);
         f.setEllipsize(android.text.TextUtils.TruncateAt.END);
