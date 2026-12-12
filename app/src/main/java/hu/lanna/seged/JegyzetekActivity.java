@@ -87,24 +87,22 @@ public class JegyzetekActivity extends Activity {
         nlp.topMargin = Math.round(w * 0.025f);
         gyoker.addView(nyil, nlp);
 
-        // Alsó sor: kereső kör, "+ Új jegyzet", névsor kör
+        // Új jegyzet: a ceruzára bökve (a háttérkép része, 960 széles mintán x 590–910, y 70–280)
+        View ceruza = new View(this);
+        ceruza.setOnClickListener(v -> startActivity(new Intent(this, SzerkesztoActivity.class)));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.round(w * 0.34f), Math.round(w * 0.22f), Gravity.TOP | Gravity.END);
+        clp.rightMargin = Math.round(w * 0.05f);
+        clp.topMargin = Math.round(w * 0.07f);
+        gyoker.addView(ceruza, clp);
+
+        // Alsó sor: kereső és névsor kör
         LinearLayout also = new LinearLayout(this);
         also.setGravity(Gravity.CENTER);
         int gm = Math.round(w * 0.13f);
         also.addView(korGomb(R.drawable.ikon_kereses, v -> keresoValt()), new LinearLayout.LayoutParams(gm, gm));
-        TextView uj = new TextView(this);
-        uj.setText("+  Új jegyzet");
-        uj.setTextColor(0xFF2A1840);
-        uj.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.05f);
-        uj.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        uj.setGravity(Gravity.CENTER);
-        uj.setBackground(uveg(w * 0.035f));
-        uj.setElevation(w * 0.01f);
-        uj.setOnClickListener(v -> startActivity(new Intent(this, SzerkesztoActivity.class)));
-        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(Math.round(w * 0.6f), gm);
-        ulp.setMargins(Math.round(w * 0.03f), 0, Math.round(w * 0.03f), 0);
-        also.addView(uj, ulp);
-        also.addView(korGomb(R.drawable.ikon_szemely, v -> startActivity(new Intent(this, NevsorActivity.class))), new LinearLayout.LayoutParams(gm, gm));
+        LinearLayout.LayoutParams nvlp = new LinearLayout.LayoutParams(gm, gm);
+        nvlp.leftMargin = Math.round(w * 0.06f);
+        also.addView(korGomb(R.drawable.ikon_szemely, v -> startActivity(new Intent(this, NevsorActivity.class))), nvlp);
         FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         alp.bottomMargin = Math.round(w * 0.08f);
         gyoker.addView(also, alp);

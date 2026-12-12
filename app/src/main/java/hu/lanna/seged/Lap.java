@@ -54,15 +54,13 @@ final class Lap {
 
         gyoker.setBackground(new Hatter(a, R.drawable.jegyzet_hatter, 450));
 
-        ImageView nyil = new ImageView(a);
-        nyil.setImageResource(R.drawable.ikon_vissza);
-        int ny = Math.round(w * 0.11f), np = Math.round(w * 0.025f);
-        nyil.setPadding(np, np, np, np);
-        nyil.setOnClickListener(v -> vissza.run());
-        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(ny, ny, Gravity.TOP | Gravity.START);
-        nlp.leftMargin = Math.round(w * 0.06f);
-        nlp.topMargin = Math.round(w * 0.025f);
-        gyoker.addView(nyil, nlp);
+        // Vissza: a "Jegyzet" feliratra bökve (a háttérkép része, 899 széles mintán x 55–420, y 120–255)
+        View cim = new View(a);
+        cim.setOnClickListener(v -> vissza.run());
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.round(w * 0.41f), Math.round(w * 0.15f), Gravity.TOP | Gravity.START);
+        clp.leftMargin = Math.round(w * 0.06f);
+        clp.topMargin = Math.round(w * 0.133f);
+        gyoker.addView(cim, clp);
 
         FrameLayout papir = new FrameLayout(a);
         papir.setBackground(new Papir(a));
