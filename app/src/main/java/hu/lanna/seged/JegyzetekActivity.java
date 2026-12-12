@@ -29,7 +29,7 @@ public class JegyzetekActivity extends Activity {
 
     // Kira terve (960 széles minta) alapján, a képernyő szélességéhez mérve
     private static final float RACS_FENT = 0.31f, SOR_KOZ = 0.48f, CETLI = 0.5f;
-    private static final float SZ_BAL = 0.17f, SZ_JOBB = 0.16f, SZ_FENT = 0.31f, SZ_LENT = 0.2f;
+    private static final float SZ_BAL = 0.17f, SZ_JOBB = 0.16f, SZ_FENT = 0.31f, SZ_LENT = 0.22f;
     private static final int[] CETLIK = {R.drawable.cetli_1, R.drawable.cetli_3, R.drawable.cetli_3, R.drawable.cetli_2};
 
     @Override
@@ -233,40 +233,40 @@ public class JegyzetekActivity extends Activity {
         lp.setMargins(Math.round(cs * SZ_BAL), Math.round(cs * SZ_FENT), Math.round(cs * SZ_JOBB), Math.round(cs * SZ_LENT));
         c.addView(sz, lp);
 
+        // A cetlin: a jegyzet címe, alatta a ház címkében
         String haz = j.optString("haz");
-        String szoveg = j.optString("szoveg").replaceFirst("^\\s+", "");
-        String fej, torzs;
-        if (!haz.isEmpty()) { fej = haz; torzs = szoveg; }
-        else {
-            int n = szoveg.indexOf('\n');
-            fej = n < 0 ? szoveg : szoveg.substring(0, n);
-            torzs = n < 0 ? "" : szoveg.substring(n + 1).trim();
-        }
+        String fej = Tar.cim(j.optString("szoveg"));
         TextView f = new TextView(this);
         f.setText(fej.isEmpty() ? "…" : fej);
         f.setTypeface(fejBetu);
         f.setTextColor(Lap.SOTET_SZOVEG);
-        f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.04f);
-        f.setMaxLines(2);
+        f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.042f);
+        f.setLineSpacing(0, 1.08f);
+        f.setMaxLines(4);
         f.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sz.addView(f);
-        if (!torzs.isEmpty()) {
-            TextView t = new TextView(this);
-            t.setText(torzs);
-            t.setTextColor(0xFF2B2238);
-            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.034f);
-            t.setLineSpacing(0, 1.1f);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setMaxLines(4);
-            t.setPadding(0, Math.round(w * 0.015f), 0, 0);
-            sz.addView(t);
+        sz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (!haz.isEmpty()) {
+            TextView c2 = new TextView(this);
+            c2.setText(haz);
+            c2.setTextColor(0xFF3A2752);
+            c2.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.03f);
+            c2.setSingleLine(true);
+            c2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            int hp = Math.round(w * 0.022f), vp = Math.round(w * 0.008f);
+            c2.setPadding(hp, vp, hp, vp);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(w * 0.03f);
+            g.setStroke(Math.max(2, Math.round(w * 0.0022f)), 0xFF9F8BBE);
+            g.setColor(0x14FFFFFF);
+            c2.setBackground(g);
+            sz.addView(c2, new LinearLayout.LayoutParams(-2, -2));
         }
         if (j.optBoolean("piszkos")) { // még nincs fent a szerveren
             View pont = new View(this);
             pont.setBackground(Kinezet.kor(Kinezet.SARGA));
             int d = Math.round(w * 0.02f);
-            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(d, d, Gravity.BOTTOM | Gravity.START);
-            plp.setMargins(Math.round(cs * SZ_BAL), 0, 0, Math.round(cs * 0.16f));
+            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(d, d, Gravity.TOP | Gravity.END);
+            plp.setMargins(0, Math.round(cs * 0.2f), Math.round(cs * 0.17f), 0);
             c.addView(pont, plp);
         }
         String lid = j.optString("lid");

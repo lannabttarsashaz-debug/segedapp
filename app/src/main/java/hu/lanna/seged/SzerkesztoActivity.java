@@ -31,7 +31,7 @@ public class SzerkesztoActivity extends Activity {
     private String lid;          // null = új jegyzet, még nincs mentve
     private String haz = "";
     private String mentettSzoveg = "", mentettHaz = "";
-    private EditText iras;
+    private EditText iras, cimMezo;
     private TextView hazGomb;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kesleltetett = this::ment;
@@ -56,7 +56,31 @@ public class SzerkesztoActivity extends Activity {
         iras.setSingleLine(false);
         iras.setPadding(0, Math.round(w * 0.03f), Math.round(w * 0.01f), Math.round(w * 0.03f));
         gorgeto.addView(iras, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        lap.tartalom.addView(gorgeto, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        // Cím: vastag betű a lap tetején, alatta bemélyedő elválasztó (mint a lap alsó sávja fölött)
+        cimMezo = new EditText(this);
+        cimMezo.setBackground(null);
+        cimMezo.setTypeface(getResources().getFont(R.font.csempe_betu));
+        cimMezo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.05f);
+        cimMezo.setTextColor(Lap.SOTET_SZOVEG);
+        cimMezo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        cimMezo.setHorizontallyScrolling(false);
+        cimMezo.setMaxLines(3);
+        cimMezo.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        cimMezo.setOnEditorActionListener((v, akcio, e) -> { iras.requestFocus(); return true; });
+        cimMezo.setPadding(0, Math.round(w * 0.02f), Math.round(w * 0.01f), Math.round(w * 0.025f));
+
+        LinearLayout oszlop = new LinearLayout(this);
+        oszlop.setOrientation(LinearLayout.VERTICAL);
+        oszlop.addView(cimMezo, new LinearLayout.LayoutParams(-1, -2));
+        View sotetVonal = new View(this);
+        sotetVonal.setBackgroundColor(0xFFA894BC);
+        oszlop.addView(sotetVonal, new LinearLayout.LayoutParams(-1, Math.max(2, Math.round(w * 0.0022f))));
+        View vilagosVonal = new View(this);
+        vilagosVonal.setBackgroundColor(0xFFF4EEF8);
+        oszlop.addView(vilagosVonal, new LinearLayout.LayoutParams(-1, Math.max(2, Math.round(w * 0.0022f))));
+        oszlop.addView(gorgeto, new LinearLayout.LayoutParams(-1, 0, 1));
+        lap.tartalom.addView(oszlop, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
         lap.sav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
@@ -78,28 +102,41 @@ public class SzerkesztoActivity extends Activity {
             haz = j.optString("haz");
             mentettSzoveg = j.optString("szoveg");
             mentettHaz = haz;
-            iras.setText(mentettSzoveg);
+            int n = mentettSzoveg.indexOf('\n');
+            cimMezo.setText(n < 0 ? mentettSzoveg : mentettSzoveg.substring(0, n));
+            iras.setText(n < 0 ? "" : mentettSzoveg.substring(n + 1));
+            mentettSzoveg = teljes();
         } else if (Intent.ACTION_SEND.equals(i.getAction())) {
             String targy = i.getStringExtra(Intent.EXTRA_SUBJECT);
             String sz = i.getStringExtra(Intent.EXTRA_TEXT);
-            String egesz = ((targy != null && !targy.trim().isEmpty() ? targy.trim() + "\n" : "") + (sz == null ? "" : sz)).trim();
-            iras.setText(egesz);
+            cimMezo.setText(targy == null ? "" : targy.trim());
+            iras.setText(sz == null ? "" : sz.trim());
             ment();
         }
         if (lid == null) {
-            iras.requestFocus();
+            cimMezo.requestFocus();
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
         hazFelirat();
 
-        iras.addTextChangedListener(new TextWatcher() {
+        TextWatcher figyelo = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c) { }
             @Override public void afterTextChanged(Editable s) {
                 h.removeCallbacks(kesleltetett);
                 h.postDelayed(kesleltetett, 1200);
             }
-        });
+        };
+        iras.addTextChangedListener(figyelo);
+        cimMezo.addTextChangedListener(figyelo);
+    }
+
+    /** A jegyzet szövege: első sor a cím (lehet üres), utána a jegyzet. */
+    private String teljes() {
+        String c = cimMezo.getText().toString().replace('\n', ' ').trim();
+        String t = iras.getText().toString();
+        if (t.trim().isEmpty()) return c;
+        return c + "\n" + t;
     }
 
     private void hazFelirat() {
@@ -107,7 +144,7 @@ public class SzerkesztoActivity extends Activity {
     }
 
     private void ment() {
-        String szoveg = iras.getText().toString();
+        String szoveg = teljes();
         if (szoveg.equals(mentettSzoveg) && haz.equals(mentettHaz)) return;
         if (lid == null && szoveg.trim().isEmpty()) return;
         if (lid == null) lid = Tar.ujLid();
@@ -139,7 +176,7 @@ public class SzerkesztoActivity extends Activity {
                         JegyzetWidget.frissit(this);
                     }
                     lid = null;
-                    mentettSzoveg = iras.getText().toString();
+                    mentettSzoveg = teljes();
                     finish();
                 })
                 .setNegativeButton("Mégse", null).show();
