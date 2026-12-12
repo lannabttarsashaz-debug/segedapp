@@ -34,6 +34,7 @@ public class FooldalActivity extends Activity {
     // Arányok Kira mintaképéből (a képernyő szélességéhez mérve).
     private static final float CIM_FENT = 0.098f, CIM_BAL = 0.072f, CIM_SZEL = 0.311f;
     private static final float CSEMPE_FENT = 0.365f, CSEMPE_KOZ = 0.022f, OLDAL = 0.0145f;
+    private static final float SKALA = 0.78f; // a csempék mérete a teljes szélességhez képest (Kira: kisebb, arányosan)
     private static final float FELIRAT_BAL = 0.407f, FELIRAT_SZEL = 0.413f; // a csempéhez mérve ("Számlafotó" szélessége)
 
     @Override
@@ -80,7 +81,7 @@ public class FooldalActivity extends Activity {
 
         // Csempék
         Typeface betu = getResources().getFont(R.font.csempe_betu);
-        int csempeSzel = w - 2 * oldal;
+        int csempeSzel = Math.round((w - 2 * oldal) * SKALA);
         float felirat = meretSzelesseghez("Számlafotó", betu, csempeSzel * FELIRAT_SZEL);
         for (int i = 0; i < CSEMPEK.length; i++) {
             Object[] c = CSEMPEK[i];
@@ -110,8 +111,9 @@ public class FooldalActivity extends Activity {
                 return false;
             });
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = i == 0 ? Math.max(0, Math.round(w * CSEMPE_FENT) - cimAlja) : Math.round(w * CSEMPE_KOZ);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(csempeSzel, -2);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = i == 0 ? Math.max(0, Math.round(w * CSEMPE_FENT) - cimAlja) : Math.round(w * CSEMPE_KOZ * SKALA);
             lista.addView(csempe, lp);
         }
 
