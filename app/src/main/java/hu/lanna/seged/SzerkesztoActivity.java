@@ -10,8 +10,6 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -41,36 +39,36 @@ public class SzerkesztoActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getActionBar().setDisplayHomeAsUpEnabled(true);
-        setTitle("");
-
-        LinearLayout gyoker = new LinearLayout(this);
-        gyoker.setOrientation(LinearLayout.VERTICAL);
-        int p = Kinezet.dp(this, 16);
-
-        hazGomb = new TextView(this);
-        hazGomb.setTextSize(15);
-        hazGomb.setTextColor(Kinezet.LILA);
-        hazGomb.setPadding(p, Kinezet.dp(this, 12), p, Kinezet.dp(this, 12));
-        hazGomb.setOnClickListener(v -> hazValaszto());
-        gyoker.addView(hazGomb);
-        View vonal = new View(this);
-        vonal.setBackgroundColor(Kinezet.VONAL);
-        gyoker.addView(vonal, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Kinezet.dp(this, 1)));
+        Lap lap = new Lap(this, this::finish);
+        int w = lap.w;
 
         ScrollView gorgeto = new ScrollView(this);
         gorgeto.setFillViewport(true);
-        iras = new EditText(this);
+        gorgeto.setVerticalScrollBarEnabled(false);
+        gorgeto.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        iras = new VonalasIras(this, Math.max(2, Math.round(w * 0.002f)), Math.round(w * 0.012f));
         iras.setBackground(null);
         iras.setGravity(Gravity.TOP | Gravity.START);
-        iras.setTextSize(17);
-        iras.setTextColor(Kinezet.SOTET);
+        iras.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.042f);
+        iras.setLineSpacing(w * 0.042f, 1f);
+        iras.setTextColor(Lap.SOTET_SZOVEG);
         iras.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         iras.setSingleLine(false);
-        iras.setPadding(p, p, p, p);
+        iras.setPadding(0, Math.round(w * 0.03f), Math.round(w * 0.01f), Math.round(w * 0.03f));
         gorgeto.addView(iras, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        gyoker.addView(gorgeto, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        setContentView(gyoker);
+        lap.tartalom.addView(gorgeto, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
+        lap.sav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        hazGomb = lap.kontur(this, "Ház", true);
+        hazGomb.setMaxWidth(Math.round(w * 0.42f));
+        hazGomb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hazGomb.setOnClickListener(v -> hazValaszto());
+        lap.sav.addView(hazGomb, lap.gombHely(true));
+        TextView mentes = lap.sotet(this, "Mentés");
+        mentes.setOnClickListener(v -> { h.removeCallbacks(kesleltetett); ment(); finish(); });
+        lap.sav.addView(mentes, lap.gombHely(true));
+        setContentView(lap.gyoker);
 
         Intent i = getIntent();
         String l = i.getStringExtra("lid");
@@ -131,31 +129,45 @@ public class SzerkesztoActivity extends Activity {
         HazValaszto.mutat(this, h -> { haz = h; hazFelirat(); ment(); });
     }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "Törlés");
-        return true;
+    private void torles() {
+        new AlertDialog.Builder(this).setMessage("Törlöd ezt a jegyzetet?")
+                .setPositiveButton("Törlés", (d, w) -> {
+                    h.removeCallbacks(kesleltetett);
+                    if (lid != null) {
+                        Tar.torol(this, lid);
+                        SzinkronJob.most(this);
+                        JegyzetWidget.frissit(this);
+                    }
+                    lid = null;
+                    mentettSzoveg = iras.getText().toString();
+                    finish();
+                })
+                .setNegativeButton("Mégse", null).show();
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) { finish(); return true; }
-        if (item.getItemId() == 1) {
-            new AlertDialog.Builder(this).setMessage("Törlöd ezt a jegyzetet?")
-                    .setPositiveButton("Törlés", (d, w) -> {
-                        h.removeCallbacks(kesleltetett);
-                        if (lid != null) {
-                            Tar.torol(this, lid);
-                            SzinkronJob.most(this);
-                            JegyzetWidget.frissit(this);
-                        }
-                        lid = null;
-                        mentettSzoveg = iras.getText().toString();
-                        finish();
-                    })
-                    .setNegativeButton("Mégse", null).show();
-            return true;
+    /** Írómező vonalas papírként: minden sor egy vonalon ül, az üres részen is folytatódnak a vonalak. */
+    private static final class VonalasIras extends EditText {
+        private final android.graphics.Paint p = new android.graphics.Paint();
+        private final android.graphics.Rect r = new android.graphics.Rect();
+        private final int vast, le;
+
+        VonalasIras(android.content.Context c, int vast, int le) {
+            super(c);
+            this.vast = vast;
+            this.le = le;
+            p.setColor(Lap.VONAL_SZIN);
         }
-        return super.onOptionsItemSelected(item);
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            int koz = getLineHeight();
+            int alap = getLineBounds(0, r) + le + (int) getPaint().descent();
+            int sorok = Math.max(getLineCount(), (getHeight() - getPaddingTop()) / koz + 1);
+            for (int i = 0; i < sorok; i++) {
+                int y = alap + i * koz;
+                c.drawRect(0, y, getWidth(), y + vast, p);
+            }
+            super.onDraw(c);
+        }
     }
 }

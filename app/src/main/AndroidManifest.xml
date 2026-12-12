@@ -30,6 +30,8 @@
         <activity
             android:name=".JegyzetekActivity"
             android:exported="false"
+            android:theme="@style/TemaFo"
+            android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop" />
 
         <activity android:name=".NevsorActivity" android:exported="false" />
@@ -53,6 +55,7 @@
         <activity
             android:name=".SzerkesztoActivity"
             android:exported="true"
+            android:theme="@style/TemaFo"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

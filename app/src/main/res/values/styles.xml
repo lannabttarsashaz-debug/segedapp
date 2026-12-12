@@ -2,6 +2,7 @@
 <resources>
     <color name="lila">#6B4FA0</color>
     <color name="lilaSotet">#4E3580</color>
+    <color name="sotetHatter">#0D011E</color>
     <color name="halvany">#F4F0FA</color>
     <style name="Tema" parent="@android:style/Theme.Material.Light.DarkActionBar">
         <item name="android:colorPrimary">@color/lila</item>
@@ -11,7 +12,7 @@
         <item name="android:windowBackground">@android:color/white</item>
     </style>
     <style name="TemaFo" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@drawable/fo_hatter</item>
+        <item name="android:windowBackground">@color/sotetHatter</item>
         <item name="android:statusBarColor">#10042A</item>
         <item name="android:navigationBarColor">#0E0322</item>
     </style>
