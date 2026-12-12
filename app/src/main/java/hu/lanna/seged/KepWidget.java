@@ -1,0 +1,38 @@
+package hu.lanna.seged;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.widget.RemoteViews;
+
+/** Egyképes kezdőképernyő-widgetek (Kira saját képei): rábökve megnyílik a képernyő. */
+public abstract class KepWidget extends AppWidgetProvider {
+    abstract int elrendezes();
+    abstract Class<?> hova();
+    abstract int kod();
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        RemoteViews r = new RemoteViews(c.getPackageName(), elrendezes());
+        Intent i = new Intent(c, hova()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        r.setOnClickPendingIntent(R.id.w_kep, PendingIntent.getActivity(c, kod(), i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        m.updateAppWidget(ids, r);
+    }
+
+    /** Új jegyzet: üres jegyzet írásra. */
+    public static class UjJegyzet extends KepWidget {
+        @Override int elrendezes() { return R.layout.widget_kep_jegyzet; }
+        @Override Class<?> hova() { return SzerkesztoActivity.class; }
+        @Override int kod() { return 200; }
+    }
+
+    /** Számlafotó. */
+    public static class Szamlafoto extends KepWidget {
+        @Override int elrendezes() { return R.layout.widget_kep_szamla; }
+        @Override Class<?> hova() { return SzamlaActivity.class; }
+        @Override int kod() { return 201; }
+    }
+}

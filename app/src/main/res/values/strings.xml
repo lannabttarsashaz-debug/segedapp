@@ -3,4 +3,6 @@
     <string name="uj_jegyzet">Új jegyzet</string>
     <string name="widget_nev">Jegyzetek</string>
     <string name="szamla">Számlafotó</string>
+    <string name="widget_uj_jegyzet">Új jegyzet</string>
+    <string name="widget_szamlafoto">Számlafotó</string>
 </resources>
