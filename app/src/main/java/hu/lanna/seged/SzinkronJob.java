@@ -21,6 +21,7 @@ public class SzinkronJob extends JobService {
             boolean ujra = false;
             try { Szinkron.futtat(this); } catch (Exception e) { ujra = true; }
             try { Felvetelek.futtat(this); } catch (Exception e) { ujra = true; }
+            try { Szamlak.felkuld(this); } catch (Exception e) { ujra = true; }
             if (params.getJobId() == FELVETEL) felvetelFigyelo(this);
             jobFinished(params, ujra && params.getJobId() == AZONNAL);
         }).start();

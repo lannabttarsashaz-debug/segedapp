@@ -10,4 +10,14 @@
             android:targetPackage="hu.lanna.seged"
             android:targetClass="hu.lanna.seged.SzerkesztoActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="szamla"
+        android:enabled="true"
+        android:icon="@drawable/ikon_szamla"
+        android:shortcutShortLabel="@string/szamla">
+        <intent
+            android:action="hu.lanna.seged.SZAMLA"
+            android:targetPackage="hu.lanna.seged"
+            android:targetClass="hu.lanna.seged.SzamlaActivity" />
+    </shortcut>
 </shortcuts>

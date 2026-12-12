@@ -136,6 +136,10 @@ public class JegyzetekActivity extends Activity {
             @Override public boolean onQueryTextChange(String q) { keres = q == null ? "" : q.trim(); mutat(); return true; }
         });
         k.setActionView(sv);
+        MenuItem sz = menu.add("Számla");
+        sz.setIcon(android.R.drawable.ic_menu_camera);
+        sz.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        sz.setOnMenuItemClickListener(m -> { startActivity(new Intent(this, SzamlaActivity.class)); return true; });
         menu.add("Névsor").setOnMenuItemClickListener(m -> { startActivity(new Intent(this, NevsorActivity.class)); return true; });
         return true;
     }
