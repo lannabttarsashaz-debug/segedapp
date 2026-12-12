@@ -16,8 +16,9 @@
         android:allowBackup="false">
 
         <activity
-            android:name=".JegyzetekActivity"
+            android:name=".FooldalActivity"
             android:exported="true"
+            android:theme="@style/TemaFo"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -25,6 +26,11 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <activity
+            android:name=".JegyzetekActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
 
         <activity android:name=".NevsorActivity" android:exported="false" />
 

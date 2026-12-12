@@ -10,4 +10,9 @@
         <item name="android:statusBarColor">@color/lilaSotet</item>
         <item name="android:windowBackground">@android:color/white</item>
     </style>
+    <style name="TemaFo" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/fo_hatter</item>
+        <item name="android:statusBarColor">#10042A</item>
+        <item name="android:navigationBarColor">#0E0322</item>
+    </style>
 </resources>
