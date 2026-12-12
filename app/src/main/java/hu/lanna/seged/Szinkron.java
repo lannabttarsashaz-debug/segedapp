@@ -35,7 +35,7 @@ final class Szinkron {
                         .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"))
                         .put("alap_modositva", j.optString("szerver_modositva"));
             }
-            JSONObject v = Api.hiv(k); // nincs net: kivétel, a többit is később
+            JSONObject v = Api.hiv(c, k); // nincs net: kivétel, a többit is később
             frissitHelyben(c, lid, verzio, v, j.optBoolean("torolt"));
         }
     }
@@ -68,7 +68,7 @@ final class Szinkron {
     }
 
     static void letolt(Context c) throws Exception {
-        JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_jegyzetek"));
+        JSONObject v = Api.hiv(c, new JSONObject().put("muvelet", "telefon_jegyzetek"));
         if (!v.optBoolean("siker")) throw new Exception(v.optString("hiba"));
         JSONArray s = v.optJSONArray("jegyzetek");
         if (s == null) s = new JSONArray();
@@ -121,7 +121,7 @@ final class Szinkron {
             if (x == null || !x.optBoolean("piszkos")) continue;
             String id = x.optString("id");
             int verzio = x.optInt("verzio");
-            JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_nevsor_ment")
+            JSONObject v = Api.hiv(c, new JSONObject().put("muvelet", "telefon_nevsor_ment")
                     .put("muvelet_id", "nev-" + id + "-v" + verzio).put("id", id)
                     .put("nev", x.optString("nev")).put("haz", x.optString("haz")));
             if (v.optBoolean("siker")) nevsorTiszta(c, id, verzio);

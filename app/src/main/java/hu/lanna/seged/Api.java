@@ -19,7 +19,26 @@ final class Api {
         NincsNet(String m, Throwable ok) { super(m, ok); }
     }
 
-    static JSONObject hiv(JSONObject keres) throws IOException {
+    /** Nincs (jó) kód: a szerver nem enged be. */
+    static final class KodKell extends IOException {
+        KodKell() { super("Kód kell."); }
+    }
+
+    static String kulcs(android.content.Context c) { return Tar.p(c).getString("kulcs", ""); }
+
+    static JSONObject hiv(android.content.Context ctx, JSONObject keres) throws IOException {
+        String kulcs = kulcs(ctx);
+        if (kulcs.isEmpty()) throw new KodKell();
+        try { keres.put("kulcs", kulcs); } catch (org.json.JSONException ignored) { }
+        JSONObject v = hivNyers(keres);
+        if (v.optBoolean("kod_kell")) {
+            Tar.p(ctx).edit().remove("kulcs").apply();
+            throw new KodKell();
+        }
+        return v;
+    }
+
+    private static JSONObject hivNyers(JSONObject keres) throws IOException {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.SZERVER).openConnection();
             c.setInstanceFollowRedirects(false);

@@ -72,11 +72,42 @@ public class JegyzetekActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        frissit();
+    }
+
+    private void frissit() {
         mutat();
+        if (Api.kulcs(this).isEmpty()) { kodKer(); return; }
         new Thread(() -> {
-            try { Szinkron.futtat(this); } catch (Exception ignored) { }
-            runOnUiThread(this::mutat);
+            boolean kodKell = false;
+            try { Szinkron.futtat(this); } catch (Api.KodKell e) { kodKell = true; } catch (Exception ignored) { }
+            final boolean kk = kodKell;
+            runOnUiThread(() -> { mutat(); if (kk) kodKer(); });
         }).start();
+    }
+
+    private android.app.AlertDialog kodAblak;
+
+    /** Egyszer kéri a kódot (vagy újra, ha a szerver nem fogadta el). */
+    private void kodKer() {
+        if (isFinishing() || (kodAblak != null && kodAblak.isShowing())) return;
+        android.widget.EditText be = new android.widget.EditText(this);
+        be.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        int p = Kinezet.dp(this, 20);
+        FrameLayout keret = new FrameLayout(this);
+        keret.setPadding(p, Kinezet.dp(this, 8), p, 0);
+        keret.addView(be);
+        kodAblak = new android.app.AlertDialog.Builder(this)
+                .setTitle("Kód")
+                .setView(keret)
+                .setCancelable(false)
+                .setPositiveButton("OK", (d, w) -> {
+                    String k = be.getText().toString().trim();
+                    if (!k.isEmpty()) Tar.p(this).edit().putString("kulcs", k).apply();
+                    frissit();
+                })
+                .create();
+        kodAblak.show();
     }
 
     @Override

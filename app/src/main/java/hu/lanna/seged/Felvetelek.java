@@ -85,7 +85,7 @@ final class Felvetelek {
         SharedPreferences p = Tar.p(c);
         String url = p.getString("felv_url_" + id, null);
         if (url == null) {
-            JSONObject v = Api.hiv(new JSONObject().put("muvelet", "telefon_feltoltes_kezdes")
+            JSONObject v = Api.hiv(c, new JSONObject().put("muvelet", "telefon_feltoltes_kezdes")
                     .put("nev", nev).put("meret", meret).put("mime", mime));
             if (!v.optBoolean("siker")) throw new Exception(v.optString("hiba"));
             if (v.optBoolean("kesz")) return true; // már fent van
