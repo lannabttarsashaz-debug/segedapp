@@ -31,7 +31,7 @@ public class SzerkesztoActivity extends Activity {
     private String lid;          // null = új jegyzet, még nincs mentve
     private String haz = "";
     private String mentettSzoveg = "", mentettHaz = "";
-    private EditText iras, cimMezo;
+    private EditText iras;
     private TextView hazGomb;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kesleltetett = this::ment;
@@ -46,7 +46,8 @@ public class SzerkesztoActivity extends Activity {
         gorgeto.setFillViewport(true);
         gorgeto.setVerticalScrollBarEnabled(false);
         gorgeto.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        iras = new VonalasIras(this, Math.max(2, Math.round(w * 0.002f)), Math.round(w * 0.012f));
+        iras = new VonalasIras(this, Math.max(2, Math.round(w * 0.002f)), Math.round(w * 0.012f),
+                getResources().getFont(R.font.csempe_betu), Math.round(w * 0.05f));
         iras.setBackground(null);
         iras.setGravity(Gravity.TOP | Gravity.START);
         iras.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.042f);
@@ -57,30 +58,7 @@ public class SzerkesztoActivity extends Activity {
         iras.setPadding(0, Math.round(w * 0.03f), Math.round(w * 0.01f), Math.round(w * 0.03f));
         gorgeto.addView(iras, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Cím: vastag betű a lap tetején, alatta bemélyedő elválasztó (mint a lap alsó sávja fölött)
-        cimMezo = new EditText(this);
-        cimMezo.setBackground(null);
-        cimMezo.setTypeface(getResources().getFont(R.font.csempe_betu));
-        cimMezo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.05f);
-        cimMezo.setTextColor(Lap.SOTET_SZOVEG);
-        cimMezo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        cimMezo.setHorizontallyScrolling(false);
-        cimMezo.setMaxLines(3);
-        cimMezo.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        cimMezo.setOnEditorActionListener((v, akcio, e) -> { iras.requestFocus(); return true; });
-        cimMezo.setPadding(0, Math.round(w * 0.02f), Math.round(w * 0.01f), Math.round(w * 0.025f));
-
-        LinearLayout oszlop = new LinearLayout(this);
-        oszlop.setOrientation(LinearLayout.VERTICAL);
-        oszlop.addView(cimMezo, new LinearLayout.LayoutParams(-1, -2));
-        View sotetVonal = new View(this);
-        sotetVonal.setBackgroundColor(0xFFA894BC);
-        oszlop.addView(sotetVonal, new LinearLayout.LayoutParams(-1, Math.max(2, Math.round(w * 0.0022f))));
-        View vilagosVonal = new View(this);
-        vilagosVonal.setBackgroundColor(0xFFF4EEF8);
-        oszlop.addView(vilagosVonal, new LinearLayout.LayoutParams(-1, Math.max(2, Math.round(w * 0.0022f))));
-        oszlop.addView(gorgeto, new LinearLayout.LayoutParams(-1, 0, 1));
-        lap.tartalom.addView(oszlop, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        lap.tartalom.addView(gorgeto, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
         lap.sav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
@@ -102,19 +80,16 @@ public class SzerkesztoActivity extends Activity {
             haz = j.optString("haz");
             mentettSzoveg = j.optString("szoveg");
             mentettHaz = haz;
-            int n = mentettSzoveg.indexOf('\n');
-            cimMezo.setText(n < 0 ? mentettSzoveg : mentettSzoveg.substring(0, n));
-            iras.setText(n < 0 ? "" : mentettSzoveg.substring(n + 1));
-            mentettSzoveg = teljes();
+            iras.setText(mentettSzoveg);
         } else if (Intent.ACTION_SEND.equals(i.getAction())) {
             String targy = i.getStringExtra(Intent.EXTRA_SUBJECT);
             String sz = i.getStringExtra(Intent.EXTRA_TEXT);
-            cimMezo.setText(targy == null ? "" : targy.trim());
-            iras.setText(sz == null ? "" : sz.trim());
+            String egesz = ((targy != null && !targy.trim().isEmpty() ? targy.trim() + "\n" : "") + (sz == null ? "" : sz)).trim();
+            iras.setText(egesz);
             ment();
         }
         if (lid == null) {
-            cimMezo.requestFocus();
+            iras.requestFocus();
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
         hazFelirat();
@@ -128,15 +103,11 @@ public class SzerkesztoActivity extends Activity {
             }
         };
         iras.addTextChangedListener(figyelo);
-        cimMezo.addTextChangedListener(figyelo);
     }
 
-    /** A jegyzet szövege: első sor a cím (lehet üres), utána a jegyzet. */
+    /** A jegyzet szövege; az első sora a cím. */
     private String teljes() {
-        String c = cimMezo.getText().toString().replace('\n', ' ').trim();
-        String t = iras.getText().toString();
-        if (t.trim().isEmpty()) return c;
-        return c + "\n" + t;
+        return iras.getText().toString();
     }
 
     private void hazFelirat() {
@@ -182,27 +153,77 @@ public class SzerkesztoActivity extends Activity {
                 .setNegativeButton("Mégse", null).show();
     }
 
-    /** Írómező vonalas papírként: minden sor egy vonalon ül, az üres részen is folytatódnak a vonalak. */
+    /**
+     * Írómező vonalas papírként. Egyetlen mező (így az egész jegyzet egyben kijelölhető, másolható):
+     * az első sor a cím, vastag betűvel, alatta bemélyedő elválasztó; a többi sor vonalakon ül.
+     */
     private static final class VonalasIras extends EditText {
-        private final android.graphics.Paint p = new android.graphics.Paint();
-        private final android.graphics.Rect r = new android.graphics.Rect();
+        private final android.graphics.Paint vonal = new android.graphics.Paint();
+        private final android.graphics.Paint sotet = new android.graphics.Paint();
+        private final android.graphics.Paint vilagos = new android.graphics.Paint();
         private final int vast, le;
+        private final android.graphics.Typeface cimBetu;
+        private final int cimMeret;
+        private Object[] cimStilus = new Object[0];
 
-        VonalasIras(android.content.Context c, int vast, int le) {
+        VonalasIras(android.content.Context c, int vast, int le, android.graphics.Typeface cimBetu, int cimMeret) {
             super(c);
             this.vast = vast;
             this.le = le;
-            p.setColor(Lap.VONAL_SZIN);
+            this.cimBetu = cimBetu;
+            this.cimMeret = cimMeret;
+            vonal.setColor(Lap.VONAL_SZIN);
+            sotet.setColor(0xFFA894BC);
+            vilagos.setColor(0xFFF4EEF8);
+            addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
+                @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
+                @Override public void afterTextChanged(Editable e) { cimFormaz(e); }
+            });
+        }
+
+        private int cimVege(CharSequence s) {
+            int n = s.toString().indexOf('\n');
+            return n < 0 ? s.length() : n;
+        }
+
+        private void cimFormaz(Editable e) {
+            for (Object o : cimStilus) e.removeSpan(o);
+            int v = cimVege(e);
+            if (v == 0) { cimStilus = new Object[0]; return; }
+            final android.graphics.Typeface tf = cimBetu;
+            Object betu = new android.text.style.MetricAffectingSpan() {
+                @Override public void updateMeasureState(android.text.TextPaint p) { p.setTypeface(tf); }
+                @Override public void updateDrawState(android.text.TextPaint p) { p.setTypeface(tf); }
+            };
+            Object meret = new android.text.style.AbsoluteSizeSpan(cimMeret);
+            e.setSpan(betu, 0, v, android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+            e.setSpan(meret, 0, v, android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+            cimStilus = new Object[]{betu, meret};
         }
 
         @Override
         protected void onDraw(android.graphics.Canvas c) {
-            int koz = getLineHeight();
-            int alap = getLineBounds(0, r) + le + (int) getPaint().descent();
-            int sorok = Math.max(getLineCount(), (getHeight() - getPaddingTop()) / koz + 1);
-            for (int i = 0; i < sorok; i++) {
-                int y = alap + i * koz;
-                c.drawRect(0, y, getWidth(), y + vast, p);
+            android.text.Layout l = getLayout();
+            if (l != null) {
+                int fent = getExtendedPaddingTop();
+                int cimUtolso = l.getLineForOffset(cimVege(getText()));
+                // bemélyedő elválasztó a cím alatt
+                int y = fent + l.getLineBottom(cimUtolso) - (int) (getLineSpacingExtra() * 0.45f);
+                c.drawRect(0, y, getWidth(), y + vast, sotet);
+                c.drawRect(0, y + vast, getWidth(), y + 2 * vast, vilagos);
+                // vonalak a szöveg sorai alatt, aztán az üres részen tovább
+                int koz = getLineHeight();
+                int lent = (int) getPaint().descent() + le;
+                int utolso = l.getLineCount() - 1;
+                int sorY = 0;
+                for (int i = cimUtolso + 1; i <= utolso; i++) {
+                    sorY = fent + l.getLineBaseline(i) + lent;
+                    c.drawRect(0, sorY, getWidth(), sorY + vast, vonal);
+                }
+                if (utolso <= cimUtolso) sorY = y + 2 * vast + koz - (int) (getLineSpacingExtra() * 0.55f);
+                else sorY += koz;
+                for (; sorY < getHeight(); sorY += koz) c.drawRect(0, sorY, getWidth(), sorY + vast, vonal);
             }
             super.onDraw(c);
         }
