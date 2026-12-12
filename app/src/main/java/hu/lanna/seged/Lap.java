@@ -52,10 +52,7 @@ final class Lap {
         gyoker = new FrameLayout(a);
         gyoker.setBackgroundColor(HATTER_SZIN);
 
-        ImageView hatter = new ImageView(a);
-        hatter.setImageResource(R.drawable.jegyzet_hatter);
-        hatter.setScaleType(ImageView.ScaleType.FIT_XY);
-        gyoker.addView(hatter, new FrameLayout.LayoutParams(w, Math.round(w * 1750f / 899f), Gravity.TOP));
+        gyoker.setBackground(new Hatter(a, R.drawable.jegyzet_hatter, 450));
 
         ImageView nyil = new ImageView(a);
         nyil.setImageResource(R.drawable.ikon_vissza);
@@ -149,6 +146,34 @@ final class Lap {
     LinearLayout.LayoutParams ikonHely() {
         int m = Math.round(w * 0.11f);
         return new LinearLayout.LayoutParams(m, m);
+    }
+
+    /** Háttérkép: a teteje (felirat, ceruza) arányosan, az alsó, egyszínű része nyúlik a képernyő aljáig. */
+    static final class Hatter extends Drawable {
+        private final Bitmap kep;
+        private final int fix;
+        private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+        Hatter(Context c, int res, int fixPont) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            kep = BitmapFactory.decodeResource(c.getResources(), res, o);
+            fix = fixPont;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            float s = b.width() / (float) kep.getWidth();
+            int fent = Math.round(fix * s);
+            int maradek = Math.max(Math.round((kep.getHeight() - fix) * s), b.height() - fent);
+            c.drawBitmap(kep, new Rect(0, 0, kep.getWidth(), fix), new Rect(b.left, b.top, b.right, b.top + fent), p);
+            c.drawBitmap(kep, new Rect(0, fix, kep.getWidth(), kep.getHeight()), new Rect(b.left, b.top + fent, b.right, b.top + fent + maradek), p);
+        }
+
+        @Override public void setAlpha(int a) { p.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { p.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
     /** A papírkép három szeletben: a teteje és az alja arányosan, a közepe nyúlik (a lap bármilyen magas lehet). */

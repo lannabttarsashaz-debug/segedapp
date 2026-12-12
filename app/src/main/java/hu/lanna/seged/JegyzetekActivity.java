@@ -7,10 +7,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -23,58 +21,95 @@ import java.util.Locale;
 public class JegyzetekActivity extends Activity {
     private final List<JSONObject> sorok = new ArrayList<>();
     private String keres = "";
-    private Adapter adapter;
 
-    private Lap lap;
+    private int w;
+    private LinearLayout racs;
+    private android.widget.EditText kereso;
+    private Typeface fejBetu;
+
+    // Kira terve (960 széles minta) alapján, a képernyő szélességéhez mérve
+    private static final float RACS_FENT = 0.31f, SOR_KOZ = 0.48f, CETLI = 0.5f;
+    private static final float SZ_BAL = 0.17f, SZ_JOBB = 0.16f, SZ_FENT = 0.31f, SZ_LENT = 0.2f;
+    private static final int[] CETLIK = {R.drawable.cetli_1, R.drawable.cetli_3, R.drawable.cetli_3, R.drawable.cetli_2};
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        lap = new Lap(this, this::finish);
-        int w = lap.w;
+        getWindow().setStatusBarColor(0xFF0F0124);
+        getWindow().setNavigationBarColor(Lap.HATTER_SZIN);
+        w = getResources().getDisplayMetrics().widthPixels;
+        fejBetu = getResources().getFont(R.font.csempe_betu);
 
-        VonalasLista lista = new VonalasLista(this, Math.round(w * 0.105f));
-        lista.setDivider(new android.graphics.drawable.ColorDrawable(Lap.VONAL_SZIN));
-        lista.setDividerHeight(Math.max(2, Math.round(w * 0.002f)));
-        lista.setSelector(new android.graphics.drawable.ColorDrawable(0x22B9A6D6));
-        lista.setVerticalScrollBarEnabled(false);
-        lista.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        adapter = new Adapter();
-        lista.setAdapter(adapter);
-        lista.setOnItemClickListener((p, v, i, id) -> {
-            Intent n = new Intent(this, SzerkesztoActivity.class);
-            n.putExtra("lid", sorok.get(i).optString("lid"));
-            startActivity(n);
-        });
-        lap.tartalom.addView(lista, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout gyoker = new FrameLayout(this);
+        gyoker.setBackground(new Lap.Hatter(this, R.drawable.jegyzetek_hatter, 480));
 
-        android.widget.EditText kereso = new android.widget.EditText(this);
-        kereso.setBackground(null);
+        android.widget.ScrollView gorgo = new android.widget.ScrollView(this);
+        gorgo.setVerticalScrollBarEnabled(false);
+        gorgo.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout belso = new LinearLayout(this);
+        belso.setOrientation(LinearLayout.VERTICAL);
+        belso.setPadding(0, Math.round(w * 0.03f), 0, Math.round(w * 0.3f));
+        gorgo.setVerticalFadingEdgeEnabled(true);
+        gorgo.setFadingEdgeLength(Math.round(w * 0.05f));
+
+        kereso = new android.widget.EditText(this);
         kereso.setSingleLine(true);
         kereso.setTextColor(Lap.SOTET_SZOVEG);
-        kereso.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.04f);
-        android.graphics.drawable.Drawable nagyito = getDrawable(R.drawable.ikon_kereses);
-        int nm = Math.round(w * 0.05f);
-        nagyito.setBounds(0, 0, nm, nm);
-        kereso.setCompoundDrawables(nagyito, null, null, null);
-        kereso.setCompoundDrawablePadding(Math.round(w * 0.02f));
-        kereso.setPadding(Math.round(w * 0.015f), 0, 0, 0);
+        kereso.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.042f);
+        kereso.setBackground(uveg(w * 0.03f));
+        int kp = Math.round(w * 0.04f);
+        kereso.setPadding(kp, 0, kp, 0);
+        kereso.setVisibility(View.GONE);
         kereso.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence x, int a, int c, int d) { }
-            @Override public void onTextChanged(CharSequence x, int a, int c, int d) { keres = x.toString().trim(); mutat(); }
+            @Override public void beforeTextChanged(CharSequence x, int a2, int c, int d) { }
+            @Override public void onTextChanged(CharSequence x, int a2, int c, int d) { keres = x.toString().trim(); mutat(); }
             @Override public void afterTextChanged(android.text.Editable e) { }
         });
-        lap.sav.addView(kereso, new LinearLayout.LayoutParams(0, lap.gombMag(), 1));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, Math.round(w * 0.12f));
+        klp.setMargins(Math.round(w * 0.06f), 0, Math.round(w * 0.06f), Math.round(w * 0.03f));
+        belso.addView(kereso, klp);
 
-        TextView nevsor = lap.kontur(this, "Névsor", false);
-        nevsor.setOnClickListener(v -> startActivity(new Intent(this, NevsorActivity.class)));
-        lap.sav.addView(nevsor, lap.gombHely(true));
+        racs = new LinearLayout(this);
+        racs.setOrientation(LinearLayout.VERTICAL);
+        belso.addView(racs, new LinearLayout.LayoutParams(-1, -2));
+        gorgo.addView(belso, new android.widget.ScrollView.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(-1, -1);
+        glp.topMargin = Math.round(w * (RACS_FENT - 0.03f));
+        gyoker.addView(gorgo, glp);
 
-        TextView uj = lap.sotet(this, "Új jegyzet");
+        android.widget.ImageView nyil = new android.widget.ImageView(this);
+        nyil.setImageResource(R.drawable.ikon_vissza);
+        int ny = Math.round(w * 0.11f), np = Math.round(w * 0.025f);
+        nyil.setPadding(np, np, np, np);
+        nyil.setOnClickListener(v -> finish());
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(ny, ny, Gravity.TOP | Gravity.START);
+        nlp.leftMargin = Math.round(w * 0.06f);
+        nlp.topMargin = Math.round(w * 0.025f);
+        gyoker.addView(nyil, nlp);
+
+        // Alsó sor: kereső kör, "+ Új jegyzet", névsor kör
+        LinearLayout also = new LinearLayout(this);
+        also.setGravity(Gravity.CENTER);
+        int gm = Math.round(w * 0.13f);
+        also.addView(korGomb(R.drawable.ikon_kereses, v -> keresoValt()), new LinearLayout.LayoutParams(gm, gm));
+        TextView uj = new TextView(this);
+        uj.setText("+  Új jegyzet");
+        uj.setTextColor(0xFF2A1840);
+        uj.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.05f);
+        uj.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        uj.setGravity(Gravity.CENTER);
+        uj.setBackground(uveg(w * 0.035f));
+        uj.setElevation(w * 0.01f);
         uj.setOnClickListener(v -> startActivity(new Intent(this, SzerkesztoActivity.class)));
-        lap.sav.addView(uj, lap.gombHely(true));
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(Math.round(w * 0.6f), gm);
+        ulp.setMargins(Math.round(w * 0.03f), 0, Math.round(w * 0.03f), 0);
+        also.addView(uj, ulp);
+        also.addView(korGomb(R.drawable.ikon_szemely, v -> startActivity(new Intent(this, NevsorActivity.class))), new LinearLayout.LayoutParams(gm, gm));
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        alp.bottomMargin = Math.round(w * 0.08f);
+        gyoker.addView(also, alp);
 
-        setContentView(lap.gyoker);
+        setContentView(gyoker);
 
         Felvetelek.kezdopont(this);
         if (!Tar.p(this).getBoolean("engedely_kerve2", false)) { // hangfájlok + híváslista (a hívó számához), egyszer
@@ -137,83 +172,111 @@ public class JegyzetekActivity extends Activity {
             if (!szo.isEmpty() && !(j.optString("szoveg") + "\n" + j.optString("haz")).toLowerCase(Locale.ROOT).contains(szo)) continue;
             sorok.add(j);
         }
-        adapter.notifyDataSetChanged();
+        rajzol();
     }
 
-    private class Adapter extends BaseAdapter {
-        @Override public int getCount() { return sorok.size(); }
-        @Override public Object getItem(int i) { return sorok.get(i); }
-        @Override public long getItemId(int i) { return i; }
+    /** Világos, üveges lila gomb/mező (mint a mintán az "Új jegyzet"). */
+    private android.graphics.drawable.GradientDrawable uveg(float sugar) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFFD3C4E3, 0xFFB7A2CE, 0xFF9C86B6});
+        g.setCornerRadius(sugar);
+        g.setStroke(Math.max(2, Math.round(w * 0.003f)), 0xFFE6DCF1);
+        return g;
+    }
 
-        @Override
-        public View getView(int i, View regi, ViewGroup szulo) {
-            JSONObject j = sorok.get(i);
-            int w = lap.w;
-            LinearLayout sor = new LinearLayout(JegyzetekActivity.this);
-            sor.setOrientation(LinearLayout.HORIZONTAL);
-            sor.setGravity(Gravity.CENTER_VERTICAL);
-            int fp = Math.round(w * 0.03f);
-            sor.setPadding(0, fp, Math.round(w * 0.01f), fp);
-            sor.setMinimumHeight(Math.round(w * 0.105f));
+    private View korGomb(int ikon, View.OnClickListener katt) {
+        android.widget.ImageView i = new android.widget.ImageView(this);
+        i.setImageResource(ikon);
+        int p = Math.round(w * 0.032f);
+        i.setPadding(p, p, p, p);
+        android.graphics.drawable.GradientDrawable g = uveg(0);
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        i.setBackground(g);
+        i.setElevation(w * 0.01f);
+        i.setOnClickListener(katt);
+        return i;
+    }
 
-            LinearLayout szoveg = new LinearLayout(JegyzetekActivity.this);
-            szoveg.setOrientation(LinearLayout.VERTICAL);
-            String haz = j.optString("haz");
-            if (!haz.isEmpty()) {
-                TextView hz = new TextView(JegyzetekActivity.this);
-                hz.setText(haz);
-                hz.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.044f);
-                hz.setTextColor(Lap.SOTET_SZOVEG);
-                hz.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-                hz.setSingleLine(true);
-                hz.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                szoveg.addView(hz);
-            }
-            TextView cim = new TextView(JegyzetekActivity.this);
-            String c = Tar.cim(j.optString("szoveg"));
-            cim.setText(c.isEmpty() ? "…" : c);
-            cim.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.038f);
-            cim.setTextColor(0xFF2B2238);
-            cim.setMaxLines(2);
-            cim.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            if (!haz.isEmpty()) cim.setPadding(0, Math.round(w * 0.006f), 0, 0);
-            szoveg.addView(cim);
-            sor.addView(szoveg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-            if (j.optBoolean("piszkos")) { // még nincs fent a szerveren
-                View pont = new View(JegyzetekActivity.this);
-                pont.setBackground(Kinezet.kor(Kinezet.SARGA));
-                int d = Math.round(w * 0.022f);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(d, d);
-                lp.setMargins(Kinezet.dp(JegyzetekActivity.this, 10), 0, 0, 0);
-                sor.addView(pont, lp);
-            }
-            return sor;
+    private void keresoValt() {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (kereso.getVisibility() == View.VISIBLE) {
+            kereso.setText("");
+            kereso.setVisibility(View.GONE);
+            imm.hideSoftInputFromWindow(kereso.getWindowToken(), 0);
+        } else {
+            kereso.setVisibility(View.VISIBLE);
+            kereso.requestFocus();
+            imm.showSoftInput(kereso, 0);
         }
     }
 
-    /** Lista, ami az utolsó jegyzet alatt üres vonalakkal tölti ki a lapot (mint egy vonalas füzet). */
-    private static final class VonalasLista extends ListView {
-        private final int koz;
-        private final android.graphics.Paint p = new android.graphics.Paint();
-
-        VonalasLista(android.content.Context c, int koz) {
-            super(c);
-            this.koz = koz;
-            p.setColor(Lap.VONAL_SZIN);
-            setWillNotDraw(false);
+    /** A jegyzetek cetlikként, két oszlopban. */
+    private void rajzol() {
+        racs.removeAllViews();
+        LinearLayout sor = null;
+        for (int i = 0; i < sorok.size(); i++) {
+            if (i % 2 == 0) {
+                sor = new LinearLayout(this);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Math.round(w * CETLI));
+                if (i > 0) slp.topMargin = Math.round(w * (SOR_KOZ - CETLI));
+                racs.addView(sor, slp);
+            }
+            sor.addView(cetli(sorok.get(i), i), new LinearLayout.LayoutParams(0, -1, 1));
         }
+    }
 
-        @Override
-        protected void dispatchDraw(android.graphics.Canvas c) {
-            super.dispatchDraw(c);
-            int n = getChildCount();
-            int y;
-            if (n == 0) y = 0;
-            else if (getLastVisiblePosition() >= getCount() - 1) y = getChildAt(n - 1).getBottom();
-            else return;
-            float vast = Math.max(2, getDividerHeight());
-            for (y = y + (n == 0 ? koz : 0); y < getHeight(); y += koz) c.drawRect(0, y, getWidth(), y + vast, p);
+    private View cetli(JSONObject j, int i) {
+        FrameLayout c = new FrameLayout(this);
+        c.setBackgroundResource(CETLIK[i % 4]);
+        int cs = Math.round(w * CETLI);
+        LinearLayout sz = new LinearLayout(this);
+        sz.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        lp.setMargins(Math.round(cs * SZ_BAL), Math.round(cs * SZ_FENT), Math.round(cs * SZ_JOBB), Math.round(cs * SZ_LENT));
+        c.addView(sz, lp);
+
+        String haz = j.optString("haz");
+        String szoveg = j.optString("szoveg").replaceFirst("^\\s+", "");
+        String fej, torzs;
+        if (!haz.isEmpty()) { fej = haz; torzs = szoveg; }
+        else {
+            int n = szoveg.indexOf('\n');
+            fej = n < 0 ? szoveg : szoveg.substring(0, n);
+            torzs = n < 0 ? "" : szoveg.substring(n + 1).trim();
         }
+        TextView f = new TextView(this);
+        f.setText(fej.isEmpty() ? "…" : fej);
+        f.setTypeface(fejBetu);
+        f.setTextColor(Lap.SOTET_SZOVEG);
+        f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.04f);
+        f.setMaxLines(2);
+        f.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sz.addView(f);
+        if (!torzs.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText(torzs);
+            t.setTextColor(0xFF2B2238);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.034f);
+            t.setLineSpacing(0, 1.1f);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setMaxLines(4);
+            t.setPadding(0, Math.round(w * 0.015f), 0, 0);
+            sz.addView(t);
+        }
+        if (j.optBoolean("piszkos")) { // még nincs fent a szerveren
+            View pont = new View(this);
+            pont.setBackground(Kinezet.kor(Kinezet.SARGA));
+            int d = Math.round(w * 0.02f);
+            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(d, d, Gravity.BOTTOM | Gravity.START);
+            plp.setMargins(Math.round(cs * SZ_BAL), 0, 0, Math.round(cs * 0.16f));
+            c.addView(pont, plp);
+        }
+        String lid = j.optString("lid");
+        c.setOnClickListener(v -> {
+            Intent n = new Intent(this, SzerkesztoActivity.class);
+            n.putExtra("lid", lid);
+            startActivity(n);
+        });
+        return c;
     }
 }
