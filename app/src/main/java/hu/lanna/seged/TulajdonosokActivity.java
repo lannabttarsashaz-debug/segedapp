@@ -459,7 +459,7 @@ public class TulajdonosokActivity extends Activity {
                 }
                 case "lakas": {
                     JSONObject a = (JSONObject) s[1];
-                    if (emSzel > 0) sor.addView(szoveg((String) s[2], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(emSzel, -2));
+                    if (emSzel > 0) sor.addView(szoveg((String) s[2], szuk, SZURKE, EM_MERET), new LinearLayout.LayoutParams(emSzel, -2));
                     if (ajSzel > 0) sor.addView(szoveg((String) s[3], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(ajSzel, -2));
                     sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
                     if ((Boolean) s[5]) ikonok(sor, a);
@@ -488,19 +488,23 @@ public class TulajdonosokActivity extends Activity {
     private int emSzel, ajSzel;
 
     private void oszlopSzelesseg() {
-        android.graphics.Paint p = new android.graphics.Paint();
-        p.setTypeface(szuk);
-        p.setTextSize(w * 0.028f);
+        android.graphics.Paint pe = new android.graphics.Paint(), pa = new android.graphics.Paint();
+        pe.setTypeface(szuk);
+        pe.setTextSize(w * EM_MERET);
+        pa.setTypeface(szuk);
+        pa.setTextSize(w * 0.028f);
         float em = 0, aj = 0;
         for (Object[] s : sorok) {
             if (!"lakas".equals(s[0])) continue;
-            em = Math.max(em, p.measureText((String) s[2]));
-            aj = Math.max(aj, p.measureText((String) s[3]));
+            em = Math.max(em, pe.measureText((String) s[2]));
+            aj = Math.max(aj, pa.measureText((String) s[3]));
         }
-        int koz = Math.round(w * 0.014f);
-        emSzel = em > 0 ? Math.round(em) + koz : 0;
-        ajSzel = aj > 0 ? Math.round(aj) + koz : 0;
+        emSzel = em > 0 ? Math.round(em + w * 0.006f) : 0;
+        ajSzel = aj > 0 ? Math.round(aj + w * 0.014f) : 0;
     }
+
+    /** Emelet jelzés betűmérete (a képernyőszélesség arányában): kicsi, hogy az első oszlop keskeny legyen. */
+    private static final float EM_MERET = 0.024f;
 
     private static List<String> jsonLista(JSONArray a) {
         List<String> l = new ArrayList<>();
