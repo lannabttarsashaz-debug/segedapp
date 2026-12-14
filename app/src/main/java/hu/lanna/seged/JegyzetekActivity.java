@@ -77,15 +77,13 @@ public class JegyzetekActivity extends Activity {
         glp.topMargin = Math.round(w * (RACS_FENT - 0.03f));
         gyoker.addView(gorgo, glp);
 
-        android.widget.ImageView nyil = new android.widget.ImageView(this);
-        nyil.setImageResource(R.drawable.ikon_vissza);
-        int ny = Math.round(w * 0.11f), np = Math.round(w * 0.025f);
-        nyil.setPadding(np, np, np, np);
-        nyil.setOnClickListener(v -> finish());
-        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(ny, ny, Gravity.TOP | Gravity.START);
+        // Vissza a főoldalra: a "Jegyzetek" feliratra bökve (Kira: nincs vissza nyíl)
+        View cim = new View(this);
+        cim.setOnClickListener(v -> vissza());
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(Math.round(w * 0.55f), Math.round(w * 0.2f), Gravity.TOP | Gravity.START);
         nlp.leftMargin = Math.round(w * 0.06f);
-        nlp.topMargin = Math.round(w * 0.025f);
-        gyoker.addView(nyil, nlp);
+        nlp.topMargin = Math.round(w * 0.07f);
+        gyoker.addView(cim, nlp);
 
         // Új jegyzet: a ceruzára bökve (a háttérkép része, 960 széles mintán x 590–910, y 70–280)
         View ceruza = new View(this);
@@ -116,6 +114,14 @@ public class JegyzetekActivity extends Activity {
         }
         SzinkronJob.utemez(this);
     }
+
+    private void vissza() {
+        if (isTaskRoot()) startActivity(new Intent(this, FooldalActivity.class));
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() { vissza(); }
 
     @Override
     protected void onResume() {
@@ -221,6 +227,8 @@ public class JegyzetekActivity extends Activity {
             }
             sor.addView(cetli(sorok.get(i), i), new LinearLayout.LayoutParams(0, -1, 1));
         }
+        // páratlan számú jegyzetnél az utolsó cetli is csak fél szélességű (üres hely mellette)
+        if (sor != null && sorok.size() % 2 == 1) sor.addView(new View(this), new LinearLayout.LayoutParams(0, -1, 1));
     }
 
     private View cetli(JSONObject j, int i) {
