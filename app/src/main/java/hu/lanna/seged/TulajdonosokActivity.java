@@ -43,7 +43,7 @@ public class TulajdonosokActivity extends Activity {
     // Papírkép (971×1619) pontjai
     private static final float P_SZEL = 971f, P_TEST = 911f, P_TEST_BAL = 29f, P_TEST_FENT = 33f;
     private static final int P_SZ_FENT = 200, P_SZ_LENT = 1400;
-    private static final float T_BAL = 97, T_JOBB = 113, T_FENT = 90, T_LENT = 112;
+    private static final float T_BAL = 59, T_JOBB = 61, T_FENT = 90, T_LENT = 112;
 
     private int w;
     private Typeface serif, kozepes, szuk;
