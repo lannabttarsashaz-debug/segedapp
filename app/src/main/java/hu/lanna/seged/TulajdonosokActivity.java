@@ -46,7 +46,7 @@ public class TulajdonosokActivity extends Activity {
     private static final float T_BAL = 97, T_JOBB = 113, T_FENT = 90, T_LENT = 112;
 
     private int w;
-    private Typeface serif, kozepes;
+    private Typeface serif, kozepes, szuk;
     private JSONArray hazak = new JSONArray();
 
     // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya
@@ -70,6 +70,7 @@ public class TulajdonosokActivity extends Activity {
         w = getResources().getDisplayMetrics().widthPixels;
         serif = getResources().getFont(R.font.csempe_betu);
         kozepes = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        szuk = Typeface.create("sans-serif-condensed", Typeface.NORMAL);
 
         FrameLayout gyoker = new FrameLayout(this);
         gyoker.setBackground(new Lap.Hatter(this, R.drawable.tul_hatter, 360));
@@ -458,8 +459,8 @@ public class TulajdonosokActivity extends Activity {
                 }
                 case "lakas": {
                     JSONObject a = (JSONObject) s[1];
-                    if (emSzel > 0) sor.addView(szoveg((String) s[2], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(emSzel, -2));
-                    if (ajSzel > 0) sor.addView(szoveg((String) s[3], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(ajSzel, -2));
+                    if (emSzel > 0) sor.addView(szoveg((String) s[2], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(emSzel, -2));
+                    if (ajSzel > 0) sor.addView(szoveg((String) s[3], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(ajSzel, -2));
                     sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
                     if ((Boolean) s[5]) ikonok(sor, a);
                     break;
@@ -488,15 +489,15 @@ public class TulajdonosokActivity extends Activity {
 
     private void oszlopSzelesseg() {
         android.graphics.Paint p = new android.graphics.Paint();
-        p.setTypeface(kozepes);
-        p.setTextSize(w * 0.03f);
+        p.setTypeface(szuk);
+        p.setTextSize(w * 0.028f);
         float em = 0, aj = 0;
         for (Object[] s : sorok) {
             if (!"lakas".equals(s[0])) continue;
             em = Math.max(em, p.measureText((String) s[2]));
             aj = Math.max(aj, p.measureText((String) s[3]));
         }
-        int koz = Math.round(w * 0.025f);
+        int koz = Math.round(w * 0.014f);
         emSzel = em > 0 ? Math.round(em) + koz : 0;
         ajSzel = aj > 0 ? Math.round(aj) + koz : 0;
     }
