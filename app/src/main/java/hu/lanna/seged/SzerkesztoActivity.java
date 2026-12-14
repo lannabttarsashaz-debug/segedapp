@@ -74,12 +74,15 @@ public class SzerkesztoActivity extends Activity {
 
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kamera, v -> kamera()), lap.ikonHely());
-        lap.sav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        // A Ház gomb a maradék helyen, jobbra igazítva; hosszú háznévnél "…"-ra rövidül, a Mentés mindig kifér.
+        android.widget.FrameLayout hazHely = new android.widget.FrameLayout(this);
         hazGomb = lap.kontur(this, "Ház", true);
-        hazGomb.setMaxWidth(Math.round(w * 0.42f));
         hazGomb.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hazGomb.setOnClickListener(v -> hazValaszto());
-        lap.sav.addView(hazGomb, lap.gombHely(true));
+        hazHely.addView(hazGomb, new android.widget.FrameLayout.LayoutParams(-2, -1, Gravity.END));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, lap.gombMag(), 1);
+        hlp.leftMargin = Math.round(w * 0.033f);
+        lap.sav.addView(hazHely, hlp);
         TextView mentes = lap.sotet(this, "Mentés");
         mentes.setOnClickListener(v -> { h.removeCallbacks(kesleltetett); ment(); vissza(); });
         lap.sav.addView(mentes, lap.gombHely(true));
