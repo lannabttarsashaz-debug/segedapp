@@ -37,6 +37,12 @@
         <activity android:name=".NevsorActivity" android:exported="false" />
 
         <activity
+            android:name=".TulajdonosokActivity"
+            android:exported="false"
+            android:theme="@style/TemaFo"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".SzamlaActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">

@@ -29,6 +29,7 @@ public class FooldalActivity extends Activity {
     private static final Object[][] CSEMPEK = {
             {R.drawable.csempe_jegyzet, "Jegyzet", JegyzetekActivity.class},
             {R.drawable.csempe_szamla, "Számlafotó", SzamlaActivity.class},
+            {R.drawable.csempe_ures, "Tulajdonosi\nadatok", TulajdonosokActivity.class}, // ideiglenes kép, amíg Kira csempeképe megjön
     };
 
     // Arányok Kira mintaképéből (a képernyő szélességéhez mérve).
@@ -97,7 +98,8 @@ public class FooldalActivity extends Activity {
             t.setTypeface(betu);
             t.setTextColor(0xFF1E0F33);
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX, felirat);
-            t.setSingleLine(true);
+            t.setMaxLines(2);
+            t.setLineSpacing(0, 0.95f);
             t.setIncludeFontPadding(false);
             FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.START);
             tlp.leftMargin = Math.round(csempeSzel * FELIRAT_BAL);

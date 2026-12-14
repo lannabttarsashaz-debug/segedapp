@@ -1,0 +1,481 @@
+package hu.lanna.seged;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Tulajdonosi adatok (Kira terve, 4 képernyő): főoldal a házakkal és keresővel, keresési találatok,
+ * egy ház tulajdonosai (lépcsőház, emelet, ajtó, név), tulajdonosi kártya. Csak olvas; hívás/levél a telefon
+ * saját tárcsázójával/levelezőjével. Vissza: a "Tulajdonosi adatok" feliratra bökve (vagy a telefon Vissza gombjával).
+ */
+public class TulajdonosokActivity extends Activity {
+
+    private static final int SOTET = 0xFF261638, SZURKE = 0xFF6E6080, KONTUR = 0xFF9F8BBE, VONAL = 0xFFCDBFDC;
+
+    // Papírkép (971×1619) pontjai
+    private static final float P_SZEL = 971f, P_TEST = 911f, P_TEST_BAL = 29f, P_TEST_FENT = 33f;
+    private static final int P_SZ_FENT = 200, P_SZ_LENT = 1400;
+    private static final float T_BAL = 97, T_JOBB = 113, T_FENT = 90, T_LENT = 112;
+
+    private int w;
+    private Typeface serif, kozepes;
+    private JSONArray hazak = new JSONArray();
+
+    // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya
+    private int szint = 0;
+    private int hazIdx = -1;
+    private JSONObject kartyaAlb;
+    private String kartyaHaz = "";
+    private int kartyaHonnan = 0;
+
+    private EditText kereso;
+    private LinearLayout fej;
+    private ListView lista;
+    private final List<Object[]> sorok = new ArrayList<>(); // {tipus, ...}
+    private Adapter adapter;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(0xFF1A0C24);
+        getWindow().setNavigationBarColor(0xFF1D1027);
+        w = getResources().getDisplayMetrics().widthPixels;
+        serif = getResources().getFont(R.font.csempe_betu);
+        kozepes = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
+        FrameLayout gyoker = new FrameLayout(this);
+        gyoker.setBackground(new Lap.Hatter(this, R.drawable.tul_hatter, 360));
+
+        View cim = new View(this);
+        cim.setOnClickListener(v -> vissza());
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.round(w * 0.62f), Math.round(w * 0.24f), Gravity.TOP | Gravity.START);
+        clp.leftMargin = Math.round(w * 0.06f);
+        clp.topMargin = Math.round(w * 0.1f);
+        gyoker.addView(cim, clp);
+
+        // Papír: a lap teste a képernyő 92%-a, a "Tulajdonosi adatok" felirat alatt
+        float pw = w * 0.92f * P_SZEL / P_TEST;
+        float s = pw / P_SZEL;
+        FrameLayout papir = new FrameLayout(this);
+        papir.setBackground(new Szeletes(this, R.drawable.tul_papir, P_SZ_FENT, P_SZ_LENT));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Math.round(pw), -1, Gravity.CENTER_HORIZONTAL);
+        plp.topMargin = Math.round(w * 0.338f - P_TEST_FENT * s);
+        plp.bottomMargin = Math.round(w * 0.025f);
+        gyoker.addView(papir, plp);
+
+        LinearLayout tart = new LinearLayout(this);
+        tart.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-1, -1);
+        tlp.setMargins(Math.round(T_BAL * s), Math.round(T_FENT * s), Math.round(T_JOBB * s), Math.round(T_LENT * s));
+        papir.addView(tart, tlp);
+
+        kereso = new EditText(this);
+        kereso.setSingleLine(true);
+        kereso.setTextColor(SOTET);
+        kereso.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.036f);
+        GradientDrawable kg = new GradientDrawable();
+        kg.setCornerRadius(w * 0.04f);
+        kg.setStroke(Math.max(2, Math.round(w * 0.0028f)), KONTUR);
+        kg.setColor(0x26FFFFFF);
+        kereso.setBackground(kg);
+        android.graphics.drawable.Drawable nagyito = getDrawable(R.drawable.ikon_kereses);
+        int nm = Math.round(w * 0.045f);
+        nagyito.setBounds(0, 0, nm, nm);
+        kereso.setCompoundDrawables(nagyito, null, null, null);
+        kereso.setCompoundDrawablePadding(Math.round(w * 0.025f));
+        kereso.setPadding(Math.round(w * 0.03f), 0, Math.round(w * 0.03f), 0);
+        kereso.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int c, int d) { }
+            @Override public void onTextChanged(CharSequence x, int a, int c, int d) { if (szint == 0) mutat(); }
+            @Override public void afterTextChanged(Editable e) { }
+        });
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, Math.round(w * 0.08f));
+        klp.bottomMargin = Math.round(w * 0.02f);
+        tart.addView(kereso, klp);
+
+        fej = new LinearLayout(this);
+        fej.setOrientation(LinearLayout.VERTICAL);
+        tart.addView(fej, new LinearLayout.LayoutParams(-1, -2));
+
+        lista = new ListView(this);
+        lista.setDivider(new ColorDrawable(VONAL));
+        lista.setDividerHeight(Math.max(2, Math.round(w * 0.002f)));
+        lista.setSelector(new ColorDrawable(0x22B9A6D6));
+        lista.setVerticalScrollBarEnabled(false);
+        lista.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        adapter = new Adapter();
+        lista.setAdapter(adapter);
+        lista.setOnItemClickListener((p, v, i, id) -> katt(i));
+        tart.addView(lista, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        setContentView(gyoker);
+
+        hazak = Tulajdonosok.hazak(this);
+        mutat();
+        new Thread(() -> {
+            try {
+                if (Tulajdonosok.frissit(this)) runOnUiThread(() -> { hazak = Tulajdonosok.hazak(this); mutat(); });
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    @Override
+    public void onBackPressed() { vissza(); }
+
+    private void vissza() {
+        if (szint == 2) { szint = kartyaHonnan; mutat(); }
+        else if (szint == 1) { szint = 0; mutat(); }
+        else finish();
+    }
+
+    // ---------- tartalom ----------
+
+    private void mutat() {
+        sorok.clear();
+        fej.removeAllViews();
+        kereso.setVisibility(szint == 0 ? View.VISIBLE : View.GONE);
+        if (szint == 0) {
+            String q = kereso.getText().toString().trim();
+            if (q.isEmpty()) {
+                for (int i = 0; i < hazak.length(); i++) sorok.add(new Object[]{"haz", i});
+            } else {
+                String nq = norm(q), sz = q.replaceAll("\\D", "");
+                for (int i = 0; i < hazak.length(); i++) {
+                    JSONObject h = hazak.optJSONObject(i);
+                    JSONArray al = h.optJSONArray("alb");
+                    boolean hazIllik = norm(h.optString("nev")).contains(nq);
+                    for (int k = 0; al != null && k < al.length(); k++) {
+                        JSONObject a = al.optJSONObject(k);
+                        if (hazIllik || illik(a, nq, sz)) sorok.add(new Object[]{"talalat", i, a});
+                    }
+                }
+            }
+        } else if (szint == 1) {
+            JSONObject h = hazak.optJSONObject(hazIdx);
+            fejlec(h.optString("nev"), null);
+            JSONArray al = h.optJSONArray("alb");
+            String lep = null, emelet = null;
+            for (int k = 0; al != null && k < al.length(); k++) {
+                JSONObject a = al.optJSONObject(k);
+                String l = a.optString("lep");
+                if (!l.equals(lep)) {
+                    lep = l;
+                    emelet = null;
+                    if (!l.isEmpty()) sorok.add(new Object[]{"lepcso", l + " lépcsőház"});
+                }
+                String[] ea = emeletAjto(a.optString("emelet"));
+                boolean ujEm = !ea[0].equals(emelet);
+                emelet = ea[0];
+                JSONArray nv = a.optJSONArray("nevek");
+                int n = nv == null ? 0 : nv.length();
+                sorok.add(new Object[]{"lakas", a, ujEm ? ea[0] : "", ea[1], n > 0 ? nv.optString(0) : "", true});
+                for (int t = 1; t < n; t++) sorok.add(new Object[]{"lakas", a, "", "", nv.optString(t), false});
+            }
+        } else {
+            JSONObject a = kartyaAlb;
+            JSONArray nv = a.optJSONArray("nevek");
+            String nev = nv != null && nv.length() > 0 ? nv.optString(0) : "";
+            String al = kartyaHaz;
+            String hely = (a.optString("lep").isEmpty() ? "" : a.optString("lep") + " lph. ") + a.optString("emelet");
+            if (!hely.trim().isEmpty()) al += " · " + hely.trim();
+            if (!a.optString("m2").isEmpty()) al += " · " + a.optString("m2") + " m²";
+            fejlec(nev, al);
+            JSONArray t = a.optJSONArray("tel"), e = a.optJSONArray("email"), c = a.optJSONArray("cim");
+            for (int i = 0; t != null && i < t.length(); i++) sorok.add(new Object[]{"adat", "Telefon", telSzep(t.optString(i)), "tel", t.optString(i)});
+            for (int i = 0; e != null && i < e.length(); i++) sorok.add(new Object[]{"adat", "E-mail", e.optString(i), "level", e.optString(i)});
+            for (int i = 0; c != null && i < c.length(); i++) sorok.add(new Object[]{"adat", "Levelezési cím", c.optString(i), "", ""});
+            for (int i = 1; nv != null && i < nv.length(); i++) sorok.add(new Object[]{"adat", "Tulajdonostárs", nv.optString(i), "", ""});
+        }
+        adapter.notifyDataSetChanged();
+        lista.setSelection(0);
+    }
+
+    private void fejlec(String cim, String al) {
+        TextView c = new TextView(this);
+        c.setText(cim);
+        c.setTypeface(serif);
+        c.setTextColor(SOTET);
+        c.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.046f);
+        c.setPadding(0, Math.round(w * 0.01f), 0, Math.round(al == null ? w * 0.025f : w * 0.008f));
+        fej.addView(c);
+        if (al != null) {
+            TextView t = new TextView(this);
+            t.setText(al);
+            t.setTextColor(SZURKE);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.03f);
+            t.setPadding(0, 0, 0, Math.round(w * 0.028f));
+            fej.addView(t);
+        }
+        int v = Math.max(2, Math.round(w * 0.0022f));
+        View s = new View(this);
+        s.setBackgroundColor(0xFFA894BC);
+        fej.addView(s, new LinearLayout.LayoutParams(-1, v));
+        View l = new View(this);
+        l.setBackgroundColor(0xFFF4EEF8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, v);
+        lp.bottomMargin = Math.round(w * 0.015f);
+        fej.addView(l, lp);
+    }
+
+    private void katt(int i) {
+        Object[] s = sorok.get(i);
+        switch ((String) s[0]) {
+            case "haz":
+                hazIdx = (Integer) s[1];
+                szint = 1;
+                mutat();
+                break;
+            case "talalat":
+                kartya(hazak.optJSONObject((Integer) s[1]).optString("nev"), (JSONObject) s[2], 0);
+                break;
+            case "lakas":
+                kartya(hazak.optJSONObject(hazIdx).optString("nev"), (JSONObject) s[1], 1);
+                break;
+            case "adat":
+                if ("tel".equals(s[3])) hiv((String) s[4]);
+                else if ("level".equals(s[3])) level((String) s[4]);
+                break;
+            default:
+        }
+    }
+
+    private void kartya(String haz, JSONObject a, int honnan) {
+        kartyaHaz = haz;
+        kartyaAlb = a;
+        kartyaHonnan = honnan;
+        szint = 2;
+        mutat();
+    }
+
+    private void hiv(String szam) {
+        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + szam.replaceAll("[^\\d+]", ""))));
+    }
+
+    private void level(String cim) {
+        try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + cim))); }
+        catch (Exception e) { android.widget.Toast.makeText(this, "Nincs levelező app.", android.widget.Toast.LENGTH_SHORT).show(); }
+    }
+
+    /** Ha egy elérhetőség van, rögtön hív/ír; ha több, választani lehet. */
+    private void elerhetoseg(JSONArray l, boolean tel) {
+        if (l == null || l.length() == 0) return;
+        if (l.length() == 1) { if (tel) hiv(l.optString(0)); else level(l.optString(0)); return; }
+        String[] t = new String[l.length()];
+        for (int i = 0; i < t.length; i++) t[i] = tel ? telSzep(l.optString(i)) : l.optString(i);
+        new AlertDialog.Builder(this).setItems(t, (d, i) -> { if (tel) hiv(l.optString(i)); else level(l.optString(i)); }).show();
+    }
+
+    // ---------- segédek ----------
+
+    private static String norm(String s) {
+        String n = Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return n.toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean illik(JSONObject a, String nq, String szamok) {
+        JSONArray nv = a.optJSONArray("nevek");
+        for (int i = 0; nv != null && i < nv.length(); i++) if (norm(nv.optString(i)).contains(nq)) return true;
+        JSONArray e = a.optJSONArray("email");
+        for (int i = 0; e != null && i < e.length(); i++) if (norm(e.optString(i)).contains(nq)) return true;
+        if (szamok.length() >= 3) {
+            JSONArray t = a.optJSONArray("tel");
+            for (int i = 0; t != null && i < t.length(); i++) if (t.optString(i).replaceAll("\\D", "").contains(szamok)) return true;
+        }
+        return false;
+    }
+
+    /** "06304007172" -> "06 30 400 7172"; "0612345678" -> "06 1 234 5678"; más formát nem bánt. */
+    static String telSzep(String s) {
+        String d = s.replaceAll("[^\\d+]", "");
+        String elo;
+        if (d.startsWith("+36")) { elo = "+36"; d = d.substring(3); }
+        else if (d.startsWith("06")) { elo = "06"; d = d.substring(2); }
+        else return s.trim();
+        if (d.startsWith("1") && d.length() == 8) return elo + " 1 " + d.substring(1, 4) + " " + d.substring(4);
+        if (d.length() == 9) return elo + " " + d.substring(0, 2) + " " + d.substring(2, 5) + " " + d.substring(5);
+        if (d.length() == 8) return elo + " " + d.substring(0, 2) + " " + d.substring(2, 5) + " " + d.substring(5);
+        return s.trim();
+    }
+
+    private static final String[] ROMAI = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"};
+
+    /** Emelet és ajtó szétválasztása ("II/4" -> "II.", "4"; "Fsz. 1." -> "Fszt.", "1"; "P.1.1.1." -> "", "P.1.1.1."). */
+    static String[] emeletAjto(String s) {
+        s = s == null ? "" : s.trim();
+        String em, aj;
+        java.util.regex.Matcher m;
+        if (s.contains("/")) {
+            int i = s.indexOf('/');
+            em = s.substring(0, i).trim();
+            aj = s.substring(i + 1).trim();
+        } else if ((m = java.util.regex.Pattern.compile("^(?i)(fszt?\\.?|al\\.?|alagsor|garázs|pince|tetőtér|üzlet|\\d+\\.\\s*em\\.?)\\s*(\\S+)$").matcher(s)).find()) {
+            em = m.group(1);
+            aj = m.group(2);
+        } else if (s.matches("^\\d+\\.?$")) {
+            em = "";
+            aj = s;
+        } else {
+            em = "";
+            aj = s;
+        }
+        aj = aj.replaceAll("\\.$", "");
+        String e = em.replaceAll("\\s*em\\.?$", "").replaceAll("\\.$", "").trim();
+        if (e.matches("(?i)fszt?")) em = "Fszt.";
+        else if (e.matches("\\d+")) { int n = Integer.parseInt(e); em = (n > 0 && n < ROMAI.length ? ROMAI[n] : e) + "."; }
+        else if (e.matches("(?i)[IVX]+")) em = e.toUpperCase(Locale.ROOT) + ".";
+        else if (e.matches("(?i)al")) em = "Al.";
+        else if (!e.isEmpty()) em = e.substring(0, 1).toUpperCase(Locale.ROOT) + e.substring(1);
+        else em = "";
+        return new String[]{em, aj};
+    }
+
+    private TextView szoveg(String t, Typeface tf, int szin, float meret) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        if (tf != null) v.setTypeface(tf);
+        v.setTextColor(szin);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * meret);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        return v;
+    }
+
+    private View korIkon(int res, boolean teli, View.OnClickListener katt) {
+        ImageView i = new ImageView(this);
+        i.setImageResource(res);
+        int p = Math.round(w * 0.022f);
+        i.setPadding(p, p, p, p);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        if (teli) { g.setColor(0xFF2A1046); i.setColorFilter(0xFFF3ECFA); }
+        else { g.setStroke(Math.max(2, Math.round(w * 0.0028f)), KONTUR); g.setColor(0x14FFFFFF); }
+        i.setBackground(g);
+        if (katt != null) i.setOnClickListener(katt);
+        else { i.setClickable(false); i.setFocusable(false); }
+        return i;
+    }
+
+    private LinearLayout.LayoutParams ikonHely() {
+        int m = Math.round(w * 0.085f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(m, m);
+        lp.leftMargin = Math.round(w * 0.022f);
+        return lp;
+    }
+
+    private void ikonok(LinearLayout sor, JSONObject a) {
+        JSONArray t = a.optJSONArray("tel"), e = a.optJSONArray("email");
+        if (t != null && t.length() > 0) sor.addView(korIkon(R.drawable.ikon_tel, false, v -> elerhetoseg(t, true)), ikonHely());
+        if (e != null && e.length() > 0) sor.addView(korIkon(R.drawable.ikon_level, false, v -> elerhetoseg(e, false)), ikonHely());
+    }
+
+    private class Adapter extends BaseAdapter {
+        @Override public int getCount() { return sorok.size(); }
+        @Override public Object getItem(int i) { return sorok.get(i); }
+        @Override public long getItemId(int i) { return i; }
+        @Override public boolean isEnabled(int i) { return !"lepcso".equals(sorok.get(i)[0]); }
+
+        @Override
+        public View getView(int i, View regi, ViewGroup szulo) {
+            Object[] s = sorok.get(i);
+            LinearLayout sor = new LinearLayout(TulajdonosokActivity.this);
+            sor.setOrientation(LinearLayout.HORIZONTAL);
+            sor.setGravity(Gravity.CENTER_VERTICAL);
+            int fp = Math.round(w * 0.022f);
+            sor.setPadding(0, fp, 0, fp);
+            sor.setMinimumHeight(Math.round(w * 0.1f));
+            switch ((String) s[0]) {
+                case "haz": {
+                    JSONObject h = hazak.optJSONObject((Integer) s[1]);
+                    sor.addView(szoveg(h.optString("nev"), kozepes, SOTET, 0.036f), new LinearLayout.LayoutParams(0, -2, 1));
+                    JSONArray al = h.optJSONArray("alb");
+                    sor.addView(szoveg(String.valueOf(al == null ? 0 : al.length()), null, SZURKE, 0.028f));
+                    TextView ny = szoveg("›", null, SZURKE, 0.05f);
+                    ny.setPadding(Math.round(w * 0.03f), 0, Math.round(w * 0.01f), Math.round(w * 0.006f));
+                    sor.addView(ny);
+                    break;
+                }
+                case "talalat": {
+                    JSONObject h = hazak.optJSONObject((Integer) s[1]);
+                    JSONObject a = (JSONObject) s[2];
+                    LinearLayout ket = new LinearLayout(TulajdonosokActivity.this);
+                    ket.setOrientation(LinearLayout.VERTICAL);
+                    JSONArray nv = a.optJSONArray("nevek");
+                    ket.addView(szoveg(nv != null && nv.length() > 0 ? TextUtils.join(", ", jsonLista(nv)) : "", serif, SOTET, 0.035f));
+                    String hely = (a.optString("lep").isEmpty() ? "" : a.optString("lep") + " ") + a.optString("emelet");
+                    TextView al = szoveg(h.optString("nev") + (hely.trim().isEmpty() ? "" : " · " + hely.trim()), null, SZURKE, 0.028f);
+                    al.setPadding(0, Math.round(w * 0.006f), 0, 0);
+                    ket.addView(al);
+                    sor.addView(ket, new LinearLayout.LayoutParams(0, -2, 1));
+                    ikonok(sor, a);
+                    break;
+                }
+                case "lepcso": {
+                    sor.setMinimumHeight(0);
+                    sor.setPadding(0, Math.round(w * 0.02f), 0, Math.round(w * 0.008f));
+                    sor.addView(szoveg((String) s[1], kozepes, SZURKE, 0.028f));
+                    break;
+                }
+                case "lakas": {
+                    JSONObject a = (JSONObject) s[1];
+                    sor.addView(szoveg((String) s[2], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(Math.round(w * 0.12f), -2));
+                    TextView aj = szoveg((String) s[3], kozepes, SZURKE, 0.03f);
+                    aj.setMinWidth(Math.round(w * 0.07f));
+                    aj.setPadding(0, 0, Math.round(w * 0.025f), 0);
+                    sor.addView(aj);
+                    sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
+                    if ((Boolean) s[5]) ikonok(sor, a);
+                    break;
+                }
+                case "adat": {
+                    LinearLayout ket = new LinearLayout(TulajdonosokActivity.this);
+                    ket.setOrientation(LinearLayout.VERTICAL);
+                    ket.addView(szoveg((String) s[1], null, SZURKE, 0.028f));
+                    TextView e = szoveg((String) s[2], kozepes, SOTET, 0.037f);
+                    e.setSingleLine(false);
+                    e.setPadding(0, Math.round(w * 0.006f), 0, 0);
+                    ket.addView(e);
+                    sor.addView(ket, new LinearLayout.LayoutParams(0, -2, 1));
+                    if ("tel".equals(s[3])) sor.addView(korIkon(R.drawable.ikon_tel, true, null), ikonHely());
+                    else if ("level".equals(s[3])) sor.addView(korIkon(R.drawable.ikon_level, true, null), ikonHely());
+                    break;
+                }
+                default:
+            }
+            return sor;
+        }
+    }
+
+    private static List<String> jsonLista(JSONArray a) {
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) l.add(a.optString(i));
+        return l;
+    }
+}
