@@ -177,7 +177,7 @@ public class TulajdonosokActivity extends Activity {
         lista.setVisibility(szint == 3 ? View.GONE : View.VISIBLE);
         urlap.setVisibility(szint == 3 ? View.VISIBLE : View.GONE);
         if (szint == 3) {
-            fejlec(levelNev.isEmpty() ? levelCim : levelNev, levelNev.isEmpty() ? null : levelCim);
+            fejlec(levelNev.isEmpty() ? levelCim : levelNev, "Címzett: " + levelCim);
             adapter.notifyDataSetChanged();
             return;
         }
@@ -322,10 +322,17 @@ public class TulajdonosokActivity extends Activity {
         mutat();
     }
 
+    /** Erről a címről megy ki minden levél (a kapcsolat fiók segédprogramja küldi). */
+    private static final String FELADO = "lannabt.kapcsolat@gmail.com";
+
     private void urlapEpit(LinearLayout tart) {
         urlap = new LinearLayout(this);
         urlap.setOrientation(LinearLayout.VERTICAL);
         urlap.setVisibility(View.GONE);
+        urlap.addView(cimke("Feladó"));
+        TextView felado = szoveg(FELADO, kozepes, SOTET, 0.036f);
+        felado.setPadding(0, 0, 0, Math.round(w * 0.005f));
+        urlap.addView(felado);
         urlap.addView(cimke("Tárgy"));
         targy = mezo(true);
         urlap.addView(targy, new LinearLayout.LayoutParams(-1, Math.round(w * 0.09f)));
