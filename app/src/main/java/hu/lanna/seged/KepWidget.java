@@ -29,6 +29,13 @@ public abstract class KepWidget extends AppWidgetProvider {
         @Override int kod() { return 200; }
     }
 
+    /** Tulajdonosi adatok. */
+    public static class Tulajdonosok extends KepWidget {
+        @Override int elrendezes() { return R.layout.widget_kep_tulajdonos; }
+        @Override Class<?> hova() { return TulajdonosokActivity.class; }
+        @Override int kod() { return 202; }
+    }
+
     /** Számlafotó. */
     public static class Szamlafoto extends KepWidget {
         @Override int elrendezes() { return R.layout.widget_kep_szamla; }

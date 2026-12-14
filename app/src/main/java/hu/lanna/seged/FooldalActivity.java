@@ -29,7 +29,7 @@ public class FooldalActivity extends Activity {
     private static final Object[][] CSEMPEK = {
             {R.drawable.csempe_jegyzet, "Jegyzet", JegyzetekActivity.class},
             {R.drawable.csempe_szamla, "Számlafotó", SzamlaActivity.class},
-            {R.drawable.csempe_ures, "Tulajdonosi\nadatok", TulajdonosokActivity.class}, // ideiglenes kép, amíg Kira csempeképe megjön
+            {R.drawable.csempe_tulajdonos, "Tulajdonosi\nadatok", TulajdonosokActivity.class}, // ideiglenes kép, amíg Kira csempeképe megjön
     };
 
     // Arányok Kira mintaképéből (a képernyő szélességéhez mérve).

@@ -5,4 +5,5 @@
     <string name="szamla">Számlafotó</string>
     <string name="widget_uj_jegyzet">Új jegyzet</string>
     <string name="widget_szamlafoto">Számlafotó</string>
+    <string name="widget_tulajdonos">Tulajdonosi adatok</string>
 </resources>
