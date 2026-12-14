@@ -383,7 +383,7 @@ public class TulajdonosokActivity extends Activity {
         new Thread(() -> {
             String hiba;
             try {
-                JSONObject k = new JSONObject().put("muvelet", "telefon_level_kuldes").put("lid", levelLid)
+                JSONObject k = new JSONObject().put("muvelet", "telefon_level_kuldes").put("muvelet_id", "tel-level-" + levelLid).put("lid", levelLid)
                         .put("cimzett", levelCim).put("targy", t).put("szoveg", sz);
                 JSONObject v = Api.hiv(this, k);
                 hiba = v.optBoolean("siker") ? null : v.optString("hiba", "Nem sikerült elküldeni.");
