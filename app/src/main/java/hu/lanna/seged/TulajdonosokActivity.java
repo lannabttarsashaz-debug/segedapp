@@ -349,13 +349,25 @@ public class TulajdonosokActivity extends Activity {
         }
         aj = aj.replaceAll("\\.$", "");
         String e = em.replaceAll("\\s*em\\.?$", "").replaceAll("\\.$", "").trim();
-        if (e.matches("(?i)fszt?")) em = "Fszt.";
+        if (e.matches("(?i)fszt?")) em = "Fsz.";
         else if (e.matches("\\d+")) { int n = Integer.parseInt(e); em = (n > 0 && n < ROMAI.length ? ROMAI[n] : e) + "."; }
         else if (e.matches("(?i)[IVX]+")) em = e.toUpperCase(Locale.ROOT) + ".";
         else if (e.matches("(?i)al")) em = "Al.";
         else if (!e.isEmpty()) em = e.substring(0, 1).toUpperCase(Locale.ROOT) + e.substring(1);
         else em = "";
-        return new String[]{em, aj};
+        return new String[]{rovid(em), rovid(aj)};
+    }
+
+    /** Hosszú szint-/helyiségnevek rövidítése, hogy az emelet és ajtó oszlop keskeny maradjon. */
+    private static final String[][] ROVIDITES = {
+            {"fszt?\\.?|földszint", "Fsz."}, {"alagsor|al\\.?", "Al."}, {"garázs", "Gar."},
+            {"tetőtér", "Tt."}, {"pince", "Pi."}, {"üzlet", "Üz."}, {"tároló", "Tár."},
+            {"padlás", "Pad."}, {"magasföldszint|mfszt\\.?", "Mfsz."}, {"félemelet", "Fe."}, {"szuterén", "Sz."}};
+
+    static String rovid(String s) {
+        for (String[] r : ROVIDITES)
+            s = s.replaceAll("(?iu)(?<![\\p{L}])(" + r[0] + ")(?![\\p{L}])", r[1]);
+        return s;
     }
 
     private TextView szoveg(String t, Typeface tf, int szin, float meret) {
