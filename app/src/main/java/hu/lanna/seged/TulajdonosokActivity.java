@@ -49,8 +49,13 @@ public class TulajdonosokActivity extends Activity {
     private Typeface serif, kozepes, szuk;
     private JSONArray hazak = new JSONArray();
 
-    // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya
+    // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya, 3 = levélírás
     private int szint = 0;
+    private int levelHonnan = 0;
+    private String levelCim = "", levelNev = "", levelLid = "";
+    private LinearLayout urlap;
+    private EditText targy, szoveg;
+    private TextView kuldGomb;
     private int hazIdx = -1;
     private JSONObject kartyaAlb;
     private String kartyaHaz = "";
@@ -136,6 +141,7 @@ public class TulajdonosokActivity extends Activity {
         lista.setAdapter(adapter);
         lista.setOnItemClickListener((p, v, i, id) -> katt(i));
         tart.addView(lista, new LinearLayout.LayoutParams(-1, 0, 1));
+        urlapEpit(tart);
 
         setContentView(gyoker);
 
@@ -152,7 +158,12 @@ public class TulajdonosokActivity extends Activity {
     public void onBackPressed() { vissza(); }
 
     private void vissza() {
-        if (szint == 2) { szint = kartyaHonnan; mutat(); }
+        if (szint == 3) {
+            if (targy.length() + szoveg.length() == 0) { levelBezar(); return; }
+            new AlertDialog.Builder(this).setMessage("Elveted a levelet?")
+                    .setPositiveButton("Elvetem", (d, i) -> levelBezar())
+                    .setNegativeButton("Mégse", null).show();
+        } else if (szint == 2) { szint = kartyaHonnan; mutat(); }
         else if (szint == 1) { szint = 0; mutat(); }
         else finish();
     }
@@ -163,6 +174,13 @@ public class TulajdonosokActivity extends Activity {
         sorok.clear();
         fej.removeAllViews();
         kereso.setVisibility(szint == 0 ? View.VISIBLE : View.GONE);
+        lista.setVisibility(szint == 3 ? View.GONE : View.VISIBLE);
+        urlap.setVisibility(szint == 3 ? View.VISIBLE : View.GONE);
+        if (szint == 3) {
+            fejlec(levelNev.isEmpty() ? levelCim : levelNev, levelNev.isEmpty() ? null : levelCim);
+            adapter.notifyDataSetChanged();
+            return;
+        }
         if (szint == 0) {
             String q = kereso.getText().toString().trim();
             if (q.isEmpty()) {
@@ -263,7 +281,7 @@ public class TulajdonosokActivity extends Activity {
                 break;
             case "adat":
                 if ("tel".equals(s[3])) hiv((String) s[4]);
-                else if ("level".equals(s[3])) level((String) s[4]);
+                else if ("level".equals(s[3])) level((String) s[4], kartyaAlb);
                 break;
             default:
         }
@@ -281,18 +299,118 @@ public class TulajdonosokActivity extends Activity {
         startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + szam.replaceAll("[^\\d+]", ""))));
     }
 
-    private void level(String cim) {
-        try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + cim))); }
-        catch (Exception e) { android.widget.Toast.makeText(this, "Nincs levelező app.", android.widget.Toast.LENGTH_SHORT).show(); }
+    /** Levélírás az appban: a levél mindig a lannabt.kapcsolat@gmail.com címről megy ki (Kira 2026-12-14). */
+    private void level(String cim, JSONObject a) {
+        JSONArray nv = a == null ? null : a.optJSONArray("nevek");
+        levelNev = nv != null && nv.length() > 0 ? nv.optString(0) : "";
+        levelCim = cim;
+        levelLid = java.util.UUID.randomUUID().toString();
+        levelHonnan = szint;
+        targy.setText("");
+        szoveg.setText("");
+        kuldGomb.setEnabled(true);
+        kuldGomb.setAlpha(1f);
+        szint = 3;
+        mutat();
+        targy.requestFocus();
+    }
+
+    private void levelBezar() {
+        szint = levelHonnan;
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(urlap.getWindowToken(), 0);
+        mutat();
+    }
+
+    private void urlapEpit(LinearLayout tart) {
+        urlap = new LinearLayout(this);
+        urlap.setOrientation(LinearLayout.VERTICAL);
+        urlap.setVisibility(View.GONE);
+        urlap.addView(cimke("Tárgy"));
+        targy = mezo(true);
+        urlap.addView(targy, new LinearLayout.LayoutParams(-1, Math.round(w * 0.09f)));
+        urlap.addView(cimke("Szöveg"));
+        szoveg = mezo(false);
+        urlap.addView(szoveg, new LinearLayout.LayoutParams(-1, 0, 1));
+        kuldGomb = new TextView(this);
+        kuldGomb.setText("Küldés");
+        kuldGomb.setTypeface(kozepes);
+        kuldGomb.setTextColor(0xFFF4EEF8);
+        kuldGomb.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.036f);
+        kuldGomb.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(w * 0.05f);
+        g.setColor(SOTET);
+        kuldGomb.setBackground(g);
+        kuldGomb.setPadding(Math.round(w * 0.07f), 0, Math.round(w * 0.07f), 0);
+        kuldGomb.setOnClickListener(v -> kuld());
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, Math.round(w * 0.1f));
+        glp.gravity = Gravity.END;
+        glp.topMargin = Math.round(w * 0.03f);
+        urlap.addView(kuldGomb, glp);
+        tart.addView(urlap, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private TextView cimke(String t) {
+        TextView c = szoveg(t, null, SZURKE, 0.028f);
+        c.setPadding(0, Math.round(w * 0.025f), 0, Math.round(w * 0.01f));
+        return c;
+    }
+
+    private EditText mezo(boolean egysoros) {
+        EditText e = new EditText(this);
+        e.setTextColor(SOTET);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.036f);
+        e.setSingleLine(egysoros);
+        if (!egysoros) e.setGravity(Gravity.TOP | Gravity.START);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | (egysoros ? 0 : android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(w * 0.03f);
+        g.setStroke(Math.max(2, Math.round(w * 0.0028f)), KONTUR);
+        g.setColor(0x26FFFFFF);
+        e.setBackground(g);
+        int p = Math.round(w * 0.03f);
+        e.setPadding(p, egysoros ? 0 : p, p, egysoros ? 0 : p);
+        return e;
+    }
+
+    private void kuld() {
+        String t = targy.getText().toString().trim(), sz = szoveg.getText().toString();
+        if (sz.trim().isEmpty()) { szoveg.requestFocus(); return; }
+        kuldGomb.setEnabled(false);
+        kuldGomb.setAlpha(0.5f);
+        new Thread(() -> {
+            String hiba;
+            try {
+                JSONObject k = new JSONObject().put("muvelet", "telefon_level_kuldes").put("lid", levelLid)
+                        .put("cimzett", levelCim).put("targy", t).put("szoveg", sz);
+                JSONObject v = Api.hiv(this, k);
+                hiba = v.optBoolean("siker") ? null : v.optString("hiba", "Nem sikerült elküldeni.");
+            } catch (Exception e) {
+                hiba = "Nem sikerült elküldeni (nincs net?).";
+            }
+            String h = hiba;
+            runOnUiThread(() -> {
+                if (h == null) {
+                    android.widget.Toast.makeText(this, "Elküldve", android.widget.Toast.LENGTH_SHORT).show();
+                    if (szint == 3) levelBezar();
+                } else {
+                    kuldGomb.setEnabled(true);
+                    kuldGomb.setAlpha(1f);
+                    new AlertDialog.Builder(this).setMessage(h).setPositiveButton("OK", null).show();
+                }
+            });
+        }).start();
     }
 
     /** Ha egy elérhetőség van, rögtön hív/ír; ha több, választani lehet. */
-    private void elerhetoseg(JSONArray l, boolean tel) {
+    private void elerhetoseg(JSONArray l, boolean tel, JSONObject a) {
         if (l == null || l.length() == 0) return;
-        if (l.length() == 1) { if (tel) hiv(l.optString(0)); else level(l.optString(0)); return; }
+        if (l.length() == 1) { if (tel) hiv(l.optString(0)); else level(l.optString(0), a); return; }
         String[] t = new String[l.length()];
         for (int i = 0; i < t.length; i++) t[i] = tel ? telSzep(l.optString(i)) : l.optString(i);
-        new AlertDialog.Builder(this).setItems(t, (d, i) -> { if (tel) hiv(l.optString(i)); else level(l.optString(i)); }).show();
+        new AlertDialog.Builder(this).setItems(t, (d, i) -> { if (tel) hiv(l.optString(i)); else level(l.optString(i), a); }).show();
     }
 
     // ---------- segédek ----------
@@ -406,8 +524,8 @@ public class TulajdonosokActivity extends Activity {
 
     private void ikonok(LinearLayout sor, JSONObject a) {
         JSONArray t = a.optJSONArray("tel"), e = a.optJSONArray("email");
-        if (t != null && t.length() > 0) sor.addView(korIkon(R.drawable.ikon_tel, false, v -> elerhetoseg(t, true)), ikonHely());
-        if (e != null && e.length() > 0) sor.addView(korIkon(R.drawable.ikon_level, false, v -> elerhetoseg(e, false)), ikonHely());
+        if (t != null && t.length() > 0) sor.addView(korIkon(R.drawable.ikon_tel, false, v -> elerhetoseg(t, true, a)), ikonHely());
+        if (e != null && e.length() > 0) sor.addView(korIkon(R.drawable.ikon_level, false, v -> elerhetoseg(e, false, a)), ikonHely());
     }
 
     private class Adapter extends BaseAdapter {
