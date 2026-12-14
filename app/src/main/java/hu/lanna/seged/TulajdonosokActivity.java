@@ -199,6 +199,7 @@ public class TulajdonosokActivity extends Activity {
                 sorok.add(new Object[]{"lakas", a, ujEm ? ea[0] : "", ea[1], n > 0 ? nv.optString(0) : "", true});
                 for (int t = 1; t < n; t++) sorok.add(new Object[]{"lakas", a, "", "", nv.optString(t), false});
             }
+            oszlopSzelesseg();
         } else {
             JSONObject a = kartyaAlb;
             JSONArray nv = a.optJSONArray("nevek");
@@ -445,11 +446,8 @@ public class TulajdonosokActivity extends Activity {
                 }
                 case "lakas": {
                     JSONObject a = (JSONObject) s[1];
-                    sor.addView(szoveg((String) s[2], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(Math.round(w * 0.12f), -2));
-                    TextView aj = szoveg((String) s[3], kozepes, SZURKE, 0.03f);
-                    aj.setMinWidth(Math.round(w * 0.07f));
-                    aj.setPadding(0, 0, Math.round(w * 0.025f), 0);
-                    sor.addView(aj);
+                    if (emSzel > 0) sor.addView(szoveg((String) s[2], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(emSzel, -2));
+                    if (ajSzel > 0) sor.addView(szoveg((String) s[3], kozepes, SZURKE, 0.03f), new LinearLayout.LayoutParams(ajSzel, -2));
                     sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
                     if ((Boolean) s[5]) ikonok(sor, a);
                     break;
@@ -471,6 +469,24 @@ public class TulajdonosokActivity extends Activity {
             }
             return sor;
         }
+    }
+
+    /** Emelet és ajtó oszlop szélessége a ház leghosszabb szövegéhez igazítva; üres oszlop nem foglal helyet. */
+    private int emSzel, ajSzel;
+
+    private void oszlopSzelesseg() {
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setTypeface(kozepes);
+        p.setTextSize(w * 0.03f);
+        float em = 0, aj = 0;
+        for (Object[] s : sorok) {
+            if (!"lakas".equals(s[0])) continue;
+            em = Math.max(em, p.measureText((String) s[2]));
+            aj = Math.max(aj, p.measureText((String) s[3]));
+        }
+        int koz = Math.round(w * 0.025f);
+        emSzel = em > 0 ? Math.round(em) + koz : 0;
+        ajSzel = aj > 0 ? Math.round(aj) + koz : 0;
     }
 
     private static List<String> jsonLista(JSONArray a) {
