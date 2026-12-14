@@ -38,7 +38,6 @@ public class SzerkesztoActivity extends Activity {
     private static final int KAMERA = 11, FOTO = 12;
     private int w;
     private LinearLayout kepsor;
-    private android.widget.HorizontalScrollView kepGorgeto;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -63,16 +62,12 @@ public class SzerkesztoActivity extends Activity {
         LinearLayout tart = new LinearLayout(this);
         tart.setOrientation(LinearLayout.VERTICAL);
         tart.addView(iras, new LinearLayout.LayoutParams(-1, 0, 1));
-        // a jegyzet fotói kis képekként a szöveg alatt
-        kepGorgeto = new android.widget.HorizontalScrollView(this);
-        kepGorgeto.setHorizontalScrollBarEnabled(false);
-        kepGorgeto.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // a jegyzet fotói nagyban, a lap teljes szélességében, a szöveg alatt (Kira 2026-12-14)
         kepsor = new LinearLayout(this);
-        kepGorgeto.addView(kepsor);
+        kepsor.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, -2);
-        klp.topMargin = Math.round(w * 0.02f);
         klp.bottomMargin = Math.round(w * 0.03f);
-        tart.addView(kepGorgeto, klp);
+        tart.addView(kepsor, klp);
         gorgeto.addView(tart, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         lap.tartalom.addView(gorgeto, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -174,26 +169,30 @@ public class SzerkesztoActivity extends Activity {
     private void kepekRajzol() {
         kepsor.removeAllViews();
         org.json.JSONArray a = fotok();
-        kepGorgeto.setVisibility(a.length() == 0 ? View.GONE : View.VISIBLE);
-        int m = Math.round(w * 0.22f);
+        kepsor.setVisibility(a.length() == 0 ? View.GONE : View.VISIBLE);
+        // fotó nélkül a szöveg kitölti a lapot; fotóval a szöveg (min. 3 sor) után jönnek a képek
+        iras.setMinLines(a.length() == 0 ? 0 : 3);
+        iras.setLayoutParams(a.length() == 0 ? new LinearLayout.LayoutParams(-1, 0, 1) : new LinearLayout.LayoutParams(-1, -2));
+        int m = w;
         for (int i = 0; i < a.length(); i++) {
             String fid = a.optString(i);
             android.widget.ImageView k = new android.widget.ImageView(this);
-            k.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            k.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            k.setAdjustViewBounds(true);
             k.setClipToOutline(true);
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setCornerRadius(w * 0.025f);
             g.setColor(0xFFD9CCE6);
             k.setBackground(g);
-            android.graphics.Bitmap b = Fotok.kicsi(this, fid, m);
+            android.graphics.Bitmap b = Fotok.kicsi(this, fid, m / 2);
             if (b != null) k.setImageBitmap(b);
             k.setOnClickListener(v -> {
                 Intent n = new Intent(this, FotoActivity.class);
                 n.putExtra("fid", fid);
                 startActivityForResult(n, FOTO);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(m, m);
-            if (i > 0) lp.leftMargin = Math.round(w * 0.025f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Math.round(w * 0.025f);
             kepsor.addView(k, lp);
         }
     }
