@@ -35,12 +35,16 @@ public class SzerkesztoActivity extends Activity {
     private TextView hazGomb;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kesleltetett = this::ment;
+    private static final int KAMERA = 11, FOTO = 12;
+    private int w;
+    private LinearLayout kepsor;
+    private android.widget.HorizontalScrollView kepGorgeto;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Lap lap = new Lap(this, this::finish);
-        int w = lap.w;
+        Lap lap = new Lap(this, this::vissza);
+        w = lap.w;
 
         ScrollView gorgeto = new ScrollView(this);
         gorgeto.setFillViewport(true);
@@ -56,11 +60,25 @@ public class SzerkesztoActivity extends Activity {
         iras.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         iras.setSingleLine(false);
         iras.setPadding(0, Math.round(w * 0.03f), Math.round(w * 0.01f), Math.round(w * 0.03f));
-        gorgeto.addView(iras, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout tart = new LinearLayout(this);
+        tart.setOrientation(LinearLayout.VERTICAL);
+        tart.addView(iras, new LinearLayout.LayoutParams(-1, 0, 1));
+        // a jegyzet fotói kis képekként a szöveg alatt
+        kepGorgeto = new android.widget.HorizontalScrollView(this);
+        kepGorgeto.setHorizontalScrollBarEnabled(false);
+        kepGorgeto.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        kepsor = new LinearLayout(this);
+        kepGorgeto.addView(kepsor);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, -2);
+        klp.topMargin = Math.round(w * 0.02f);
+        klp.bottomMargin = Math.round(w * 0.03f);
+        tart.addView(kepGorgeto, klp);
+        gorgeto.addView(tart, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         lap.tartalom.addView(gorgeto, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
+        lap.sav.addView(lap.ikon(this, R.drawable.ikon_kamera, v -> kamera()), lap.ikonHely());
         lap.sav.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         hazGomb = lap.kontur(this, "Ház", true);
         hazGomb.setMaxWidth(Math.round(w * 0.42f));
@@ -68,7 +86,7 @@ public class SzerkesztoActivity extends Activity {
         hazGomb.setOnClickListener(v -> hazValaszto());
         lap.sav.addView(hazGomb, lap.gombHely(true));
         TextView mentes = lap.sotet(this, "Mentés");
-        mentes.setOnClickListener(v -> { h.removeCallbacks(kesleltetett); ment(); finish(); });
+        mentes.setOnClickListener(v -> { h.removeCallbacks(kesleltetett); ment(); vissza(); });
         lap.sav.addView(mentes, lap.gombHely(true));
         setContentView(lap.gyoker);
 
@@ -93,6 +111,7 @@ public class SzerkesztoActivity extends Activity {
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
         hazFelirat();
+        kepekRajzol();
 
         TextWatcher figyelo = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }
@@ -103,6 +122,80 @@ public class SzerkesztoActivity extends Activity {
             }
         };
         iras.addTextChangedListener(figyelo);
+    }
+
+    /** Vissza a Jegyzetek főoldalára (widgetről indítva is oda, nem ki az appból). */
+    private void vissza() {
+        if (isTaskRoot()) startActivity(new Intent(this, JegyzetekActivity.class));
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() { vissza(); }
+
+    // ---------------- fotók ----------------
+
+    private org.json.JSONArray fotok() {
+        JSONObject j = lid == null ? null : Tar.jegyzet(this, lid);
+        org.json.JSONArray a = j == null ? null : j.optJSONArray("fotok");
+        return a == null ? new org.json.JSONArray() : a;
+    }
+
+    private void kamera() {
+        startActivityForResult(new Intent(this, KameraActivity.class), KAMERA);
+    }
+
+    @Override
+    protected void onActivityResult(int k, int r, Intent data) {
+        super.onActivityResult(k, r, data);
+        if (r != RESULT_OK || data == null) return;
+        if (k == KAMERA) {
+            java.util.ArrayList<String> uj = data.getStringArrayListExtra("fidek");
+            if (uj == null || uj.isEmpty()) return;
+            h.removeCallbacks(kesleltetett);
+            ment();
+            if (lid == null) lid = Tar.ujLid();
+            org.json.JSONArray a = fotok();
+            for (String f : uj) a.put(f);
+            Tar.fotokMent(this, lid, a);
+        } else if (k == FOTO) {
+            String torolt = data.getStringExtra("torolt");
+            if (torolt == null || lid == null) return;
+            org.json.JSONArray a = fotok(), uj = new org.json.JSONArray();
+            for (int i = 0; i < a.length(); i++) if (!torolt.equals(a.optString(i))) uj.put(a.optString(i));
+            Tar.fotokMent(this, lid, uj);
+            Fotok.fajl(this, torolt).delete();
+        } else return;
+        kepekRajzol();
+        SzinkronJob.most(this);
+        JegyzetWidget.frissit(this);
+    }
+
+    private void kepekRajzol() {
+        kepsor.removeAllViews();
+        org.json.JSONArray a = fotok();
+        kepGorgeto.setVisibility(a.length() == 0 ? View.GONE : View.VISIBLE);
+        int m = Math.round(w * 0.22f);
+        for (int i = 0; i < a.length(); i++) {
+            String fid = a.optString(i);
+            android.widget.ImageView k = new android.widget.ImageView(this);
+            k.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            k.setClipToOutline(true);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(w * 0.025f);
+            g.setColor(0xFFD9CCE6);
+            k.setBackground(g);
+            android.graphics.Bitmap b = Fotok.kicsi(this, fid, m);
+            if (b != null) k.setImageBitmap(b);
+            k.setOnClickListener(v -> {
+                Intent n = new Intent(this, FotoActivity.class);
+                n.putExtra("fid", fid);
+                startActivityForResult(n, FOTO);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(m, m);
+            if (i > 0) lp.leftMargin = Math.round(w * 0.025f);
+            kepsor.addView(k, lp);
+        }
     }
 
     /** A jegyzet szövege; az első sora a cím. */
@@ -148,7 +241,7 @@ public class SzerkesztoActivity extends Activity {
                     }
                     lid = null;
                     mentettSzoveg = teljes();
-                    finish();
+                    vissza();
                 })
                 .setNegativeButton("Mégse", null).show();
     }

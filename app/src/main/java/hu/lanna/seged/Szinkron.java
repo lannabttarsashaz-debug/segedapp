@@ -14,9 +14,11 @@ final class Szinkron {
 
     /** Feltölti a telefonon változott jegyzeteket, majd letölti a szerver állapotát. */
     static synchronized void futtat(Context c) throws Exception {
+        Fotok.felkuld(c);
         felkuld(c);
         nevsorFelkuld(c);
         letolt(c);
+        Fotok.letoltHianyzo(c);
         JegyzetWidget.frissit(c);
     }
 
@@ -33,7 +35,8 @@ final class Szinkron {
             } else {
                 k.put("muvelet", "telefon_jegyzet_ment").put("muvelet_id", "tel-" + lid + "-v" + verzio)
                         .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"))
-                        .put("alap_modositva", j.optString("szerver_modositva"));
+                        .put("alap_modositva", j.optString("szerver_modositva"))
+                        .put("fotok", j.optJSONArray("fotok") == null ? new JSONArray() : j.optJSONArray("fotok"));
             }
             JSONObject v = Api.hiv(c, k); // nincs net: kivétel, a többit is később
             frissitHelyben(c, lid, verzio, v, j.optBoolean("torolt"));
@@ -100,6 +103,7 @@ final class Szinkron {
             JSONObject s = sz.get(id);
             if (s == null) continue; // a szerveren már nincs (máshol törölték)
             x.put("szoveg", s.optString("szoveg")).put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
+                    .put("fotok", s.optJSONArray("fotok") == null ? new JSONArray() : s.optJSONArray("fotok"))
                     .put("szerver_modositva", s.optString("modositva"));
             uj.put(x);
             megvan.put(id, true);
@@ -109,7 +113,8 @@ final class Szinkron {
             JSONObject s = sz.get(id);
             uj.put(new JSONObject().put("lid", "s" + id).put("id", id).put("szoveg", s.optString("szoveg"))
                     .put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
-                    .put("szerver_modositva", s.optString("modositva")).put("piszkos", false).put("verzio", 0));
+                    .put("szerver_modositva", s.optString("modositva")).put("piszkos", false).put("verzio", 0)
+                    .put("fotok", s.optJSONArray("fotok") == null ? new JSONArray() : s.optJSONArray("fotok")));
         }
         Tar.ment(c, uj);
     }

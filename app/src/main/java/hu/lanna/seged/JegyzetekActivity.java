@@ -244,7 +244,41 @@ public class JegyzetekActivity extends Activity {
         f.setLineSpacing(0, 1.08f);
         f.setMaxLines(4);
         f.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
+        org.json.JSONArray fotok = j.optJSONArray("fotok");
+        int fdb = fotok == null ? 0 : fotok.length();
+        if (fej.isEmpty() && fdb > 0) {
+            // nincs szöveg: a fotó van a cetlin
+            android.widget.ImageView k = new android.widget.ImageView(this);
+            k.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            k.setClipToOutline(true);
+            android.graphics.drawable.GradientDrawable kg = new android.graphics.drawable.GradientDrawable();
+            kg.setCornerRadius(w * 0.015f);
+            kg.setColor(0x22000000);
+            k.setBackground(kg);
+            android.graphics.Bitmap bm = Fotok.kicsi(this, fotok.optString(0), Math.round(cs * 0.6f));
+            if (bm != null) k.setImageBitmap(bm);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, 0, 1);
+            klp.bottomMargin = Math.round(w * 0.01f);
+            sz.addView(k, klp);
+        } else {
+            sz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+        if (fdb > 0) { // gemkapocs + darabszám a cetli jobb alsó sarkában
+            LinearLayout kapocs = new LinearLayout(this);
+            kapocs.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.ImageView ki = new android.widget.ImageView(this);
+            ki.setImageResource(R.drawable.ikon_gemkapocs);
+            int kd = Math.round(w * 0.045f);
+            kapocs.addView(ki, new LinearLayout.LayoutParams(kd, kd));
+            TextView db = new TextView(this);
+            db.setText(String.valueOf(fdb));
+            db.setTextColor(0xFF3A2752);
+            db.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w * 0.03f);
+            kapocs.addView(db);
+            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            kp.setMargins(0, 0, Math.round(cs * SZ_JOBB), Math.round(cs * SZ_LENT * 0.55f));
+            c.addView(kapocs, kp);
+        }
         if (!haz.isEmpty()) {
             TextView c2 = new TextView(this);
             c2.setText(haz);

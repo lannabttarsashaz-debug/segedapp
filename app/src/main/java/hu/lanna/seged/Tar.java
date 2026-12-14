@@ -75,6 +75,24 @@ final class Tar {
         ment(c, a);
     }
 
+    /** A jegyzet fotóinak listája (új fotó vagy törlés); ha a jegyzet még nem létezik, létrejön. */
+    static synchronized void fotokMent(Context c, String lid, JSONArray fotok) {
+        JSONArray a = jegyzetek(c);
+        JSONObject j = null;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x != null && lid.equals(x.optString("lid"))) { j = x; break; }
+        }
+        try {
+            if (j == null) {
+                j = new JSONObject().put("lid", lid).put("id", "").put("verzio", 0).put("szoveg", "").put("haz", "");
+                a.put(j);
+            }
+            j.put("fotok", fotok).put("modositva", most()).put("piszkos", true).put("verzio", j.optInt("verzio") + 1).remove("hiba");
+        } catch (Exception ignored) { }
+        ment(c, a);
+    }
+
     static synchronized void torol(Context c, String lid) {
         JSONArray a = jegyzetek(c);
         JSONArray uj = new JSONArray();
