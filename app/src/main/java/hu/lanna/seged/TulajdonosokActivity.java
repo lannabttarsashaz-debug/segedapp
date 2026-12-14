@@ -56,6 +56,8 @@ public class TulajdonosokActivity extends Activity {
     private LinearLayout urlap;
     private EditText targy, szoveg;
     private TextView kuldGomb;
+    private final List<View> urlapFelso = new ArrayList<>(); // írás közben (nyitott billentyűzetnél) elrejtve
+    private boolean billNyitva = false;
     private int hazIdx = -1;
     private JSONObject kartyaAlb;
     private String kartyaHaz = "";
@@ -144,6 +146,14 @@ public class TulajdonosokActivity extends Activity {
         urlapEpit(tart);
 
         setContentView(gyoker);
+        // Nyitott billentyűzetnél a szövegírás kapja a papír teljes magasságát.
+        gyoker.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            gyoker.getWindowVisibleDisplayFrame(r);
+            int teljes = gyoker.getRootView().getHeight();
+            boolean ny = teljes - r.bottom > teljes * 0.15f;
+            if (ny != billNyitva) { billNyitva = ny; irasNezet(); }
+        });
 
         hazak = Tulajdonosok.hazak(this);
         mutat();
@@ -173,6 +183,7 @@ public class TulajdonosokActivity extends Activity {
     private void mutat() {
         sorok.clear();
         fej.removeAllViews();
+        fej.setVisibility(View.VISIBLE);
         kereso.setVisibility(szint == 0 ? View.VISIBLE : View.GONE);
         lista.setVisibility(szint == 3 ? View.GONE : View.VISIBLE);
         urlap.setVisibility(szint == 3 ? View.VISIBLE : View.GONE);
@@ -315,6 +326,14 @@ public class TulajdonosokActivity extends Activity {
         targy.requestFocus();
     }
 
+    /** Szöveg írása + nyitott billentyűzet: a fejléc, feladó és tárgy elrejtve, hogy a szövegnek legyen helye. */
+    private void irasNezet() {
+        boolean rejt = szint == 3 && billNyitva && szoveg.hasFocus();
+        int l = rejt ? View.GONE : View.VISIBLE;
+        for (View v : urlapFelso) v.setVisibility(l);
+        if (szint == 3) fej.setVisibility(l);
+    }
+
     private void levelBezar() {
         szint = levelHonnan;
         android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -329,15 +348,20 @@ public class TulajdonosokActivity extends Activity {
         urlap = new LinearLayout(this);
         urlap.setOrientation(LinearLayout.VERTICAL);
         urlap.setVisibility(View.GONE);
-        urlap.addView(cimke("Feladó"));
+        TextView c1 = cimke("Feladó");
+        urlap.addView(c1);
         TextView felado = szoveg(FELADO, kozepes, SOTET, 0.036f);
         felado.setPadding(0, 0, 0, Math.round(w * 0.005f));
         urlap.addView(felado);
-        urlap.addView(cimke("Tárgy"));
+        TextView c2 = cimke("Tárgy");
+        urlap.addView(c2);
         targy = mezo(true);
         urlap.addView(targy, new LinearLayout.LayoutParams(-1, Math.round(w * 0.09f)));
-        urlap.addView(cimke("Szöveg"));
+        TextView c3 = cimke("Szöveg");
+        urlap.addView(c3);
+        urlapFelso.add(c1); urlapFelso.add(felado); urlapFelso.add(c2); urlapFelso.add(targy); urlapFelso.add(c3);
         szoveg = mezo(false);
+        szoveg.setOnFocusChangeListener((v, f) -> irasNezet());
         urlap.addView(szoveg, new LinearLayout.LayoutParams(-1, 0, 1));
         kuldGomb = new TextView(this);
         kuldGomb.setText("Küldés");
