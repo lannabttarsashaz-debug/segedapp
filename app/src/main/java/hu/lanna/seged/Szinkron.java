@@ -34,7 +34,7 @@ final class Szinkron {
                 k.put("muvelet", "telefon_jegyzet_torles").put("muvelet_id", "tel-" + lid + "-torles");
             } else {
                 k.put("muvelet", "telefon_jegyzet_ment").put("muvelet_id", "tel-" + lid + "-v" + verzio)
-                        .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz"))
+                        .put("szoveg", j.optString("szoveg")).put("haz", j.optString("haz")).put("tipus", j.optString("tipus"))
                         .put("alap_modositva", j.optString("szerver_modositva"))
                         .put("fotok", j.optJSONArray("fotok") == null ? new JSONArray() : j.optJSONArray("fotok"));
             }
@@ -102,7 +102,7 @@ final class Szinkron {
             }
             JSONObject s = sz.get(id);
             if (s == null) continue; // a szerveren már nincs (máshol törölték)
-            x.put("szoveg", s.optString("szoveg")).put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
+            x.put("szoveg", s.optString("szoveg")).put("haz", s.optString("haz")).put("tipus", s.optString("tipus")).put("modositva", s.optString("modositva"))
                     .put("fotok", s.optJSONArray("fotok") == null ? new JSONArray() : s.optJSONArray("fotok"))
                     .put("szerver_modositva", s.optString("modositva"));
             uj.put(x);
@@ -112,7 +112,7 @@ final class Szinkron {
             if (megvan.containsKey(id)) continue;
             JSONObject s = sz.get(id);
             uj.put(new JSONObject().put("lid", "s" + id).put("id", id).put("szoveg", s.optString("szoveg"))
-                    .put("haz", s.optString("haz")).put("modositva", s.optString("modositva"))
+                    .put("haz", s.optString("haz")).put("tipus", s.optString("tipus")).put("modositva", s.optString("modositva"))
                     .put("szerver_modositva", s.optString("modositva")).put("piszkos", false).put("verzio", 0)
                     .put("fotok", s.optJSONArray("fotok") == null ? new JSONArray() : s.optJSONArray("fotok")));
         }

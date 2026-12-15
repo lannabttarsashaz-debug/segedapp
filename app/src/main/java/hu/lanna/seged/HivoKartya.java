@@ -64,37 +64,25 @@ final class HivoKartya {
             e.setPadding(0, Math.round(w * 0.012f), 0, 0);
             k.addView(e);
         }
-        if (!h.jegyzetek.isEmpty()) {
-            k.addView(cimke(c, "Utoljára", w));
-            for (JSONObject j : h.jegyzetek) {
-                String sz = j.optString("szoveg").trim();
-                String cim = Tar.cim(sz);
-                String test = sz.indexOf('\n') >= 0 ? sz.substring(sz.indexOf('\n') + 1).replaceAll("\\s*\\n\\s*", " ").trim() : "";
-                TextView t = szoveg(c, Kinezet.datum(j.optString("modositva")) + " · " + cim, Typeface.create("sans-serif-medium", Typeface.NORMAL), SOTET, w * 0.034f, 1);
-                t.setPadding(0, Math.round(w * 0.01f), 0, 0);
-                k.addView(t);
-                if (!test.isEmpty()) k.addView(szoveg(c, test, null, SZURKE, w * 0.032f, 2));
-            }
-        }
+        LinearLayout jegyzetek = new LinearLayout(c);
+        jegyzetek.setOrientation(LinearLayout.VERTICAL);
+        k.addView(jegyzetek);
+        jegyzetRajz(c, jegyzetek, h, w);
         LinearLayout levelek = new LinearLayout(c);
         levelek.setOrientation(LinearLayout.VERTICAL);
         k.addView(levelek);
 
-        // oldalra húzás = eltűnik; koppintás = tulajdonosi kártya
-        final float[] x0 = {0};
-        k.setOnTouchListener((v, ev) -> {
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: x0[0] = ev.getRawX(); return true;
-                case MotionEvent.ACTION_MOVE: v.setTranslationX(ev.getRawX() - x0[0]); v.setAlpha(1f - Math.min(0.8f, Math.abs(ev.getRawX() - x0[0]) / w)); return true;
-                case MotionEvent.ACTION_UP:
-                    float d = ev.getRawX() - x0[0];
-                    if (Math.abs(d) > w * 0.25f) { elrejt(c); return true; }
-                    v.setTranslationX(0); v.setAlpha(1f);
-                    if (Math.abs(d) < w * 0.03f) megnyit(c, h);
-                    return true;
-                default: v.setTranslationX(0); v.setAlpha(1f); return true;
-            }
-        });
+        // hosszú jegyzeteknél a kártyán belül görget, hogy a hívásgombokat ne takarja el
+        int magMax = Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.55f);
+        Gorgeto gorg = new Gorgeto(c, magMax, w, () -> elrejt(c), () -> megnyit(c, h));
+        gorg.setBackground(g);
+        gorg.setElevation(w * 0.02f);
+        gorg.setClipToOutline(true);
+        gorg.setVerticalScrollBarEnabled(false);
+        gorg.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        k.setBackground(null);
+        k.setElevation(0);
+        gorg.addView(k);
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -106,12 +94,20 @@ final class HivoKartya {
         lp.horizontalMargin = 0.03f;
         lp.y = Math.round(w * 0.12f);
         try {
-            ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(k, lp);
-            nezet = k;
+            ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(gorg, lp);
+            nezet = gorg;
         } catch (Exception e) { return; }
 
+        final View sajat = gorg;
+        // a legfrissebb jegyzetek a szerverről (ha az appot rég nem nyitották meg)
+        new Thread(() -> {
+            try {
+                Szinkron.letolt(c);
+                Hivo uj = Hivo.keres(c, szam);
+                if (uj != null) fo.post(() -> { if (nezet == sajat) jegyzetRajz(c, jegyzetek, uj, w); });
+            } catch (Exception ignored) { }
+        }).start();
         if (!h.emailek.isEmpty()) {
-            final View sajat = k;
             new Thread(() -> {
                 try {
                     JSONObject v = Api.hiv(c, new JSONObject().put("muvelet", "telefon_utolso_levelek").put("cimek", new JSONArray(h.emailek)));
@@ -131,6 +127,89 @@ final class HivoKartya {
                     });
                 } catch (Exception ignored) { }
             }).start();
+        }
+    }
+
+    /** „Utoljára”: a jegyzetek teljes szövege, fölötte a típusa (hívás / e-mail) és a dátuma. */
+    private static void jegyzetRajz(Context c, LinearLayout hova, Hivo h, int w) {
+        hova.removeAllViews();
+        if (h.jegyzetek.isEmpty()) return;
+        hova.addView(cimke(c, "Utoljára", w));
+        Typeface kozep = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        for (JSONObject j : h.jegyzetek) {
+            String sz = j.optString("szoveg").trim();
+            String cim = Tar.cim(sz);
+            String test = sz.indexOf('\n') >= 0 ? sz.substring(sz.indexOf('\n') + 1).trim() : "";
+            String tipus = j.optString("tipus");
+            String fej = ("hivas".equals(tipus) ? "📞 Hívás · " : "email".equals(tipus) ? "✉ E-mail · " : "")
+                    + Kinezet.datum(j.optString("modositva"));
+            TextView f = szoveg(c, fej, null, SZURKE, w * 0.03f, 1);
+            f.setPadding(0, Math.round(w * 0.018f), 0, 0);
+            hova.addView(f);
+            if (!cim.isEmpty()) hova.addView(szoveg(c, cim, kozep, SOTET, w * 0.036f, Integer.MAX_VALUE));
+            if (!test.isEmpty()) hova.addView(szoveg(c, test, null, SOTET, w * 0.034f, Integer.MAX_VALUE));
+        }
+    }
+
+    /**
+     * A kártya kerete: függőlegesen görget (legfeljebb magMax magas), oldalra húzva eltűnik,
+     * koppintásra megnyitja a tulajdonosi kártyát.
+     */
+    private static final class Gorgeto extends android.widget.ScrollView {
+        private final int magMax, w, kuszob;
+        private final Runnable eltuntet, koppintas;
+        private float x0, y0;
+        private boolean oldalra, mozdult;
+
+        Gorgeto(Context c, int magMax, int w, Runnable eltuntet, Runnable koppintas) {
+            super(c);
+            this.magMax = magMax;
+            this.w = w;
+            this.eltuntet = eltuntet;
+            this.koppintas = koppintas;
+            kuszob = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            super.onMeasure(ws, MeasureSpec.makeMeasureSpec(magMax, MeasureSpec.AT_MOST));
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            float dx = ev.getRawX() - x0, dy = ev.getRawY() - y0;
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    x0 = ev.getRawX(); y0 = ev.getRawY(); oldalra = false; mozdult = false;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(dx) > kuszob || Math.abs(dy) > kuszob) mozdult = true;
+                    if (!oldalra && Math.abs(dx) > kuszob && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                        oldalra = true;
+                        MotionEvent m = MotionEvent.obtain(ev);
+                        m.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(m);
+                        m.recycle();
+                    }
+                    if (oldalra) {
+                        setTranslationX(dx);
+                        setAlpha(1f - Math.min(0.8f, Math.abs(dx) / w));
+                        return true;
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (oldalra) {
+                        if (Math.abs(dx) > w * 0.25f) eltuntet.run();
+                        else { setTranslationX(0); setAlpha(1f); }
+                        return true;
+                    }
+                    if (!mozdult) { super.dispatchTouchEvent(ev); koppintas.run(); return true; }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    setTranslationX(0); setAlpha(1f);
+                    break;
+            }
+            return super.dispatchTouchEvent(ev);
         }
     }
 

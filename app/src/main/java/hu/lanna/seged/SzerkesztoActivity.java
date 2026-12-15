@@ -30,9 +30,10 @@ import java.util.Locale;
 public class SzerkesztoActivity extends Activity {
     private String lid;          // null = új jegyzet, még nincs mentve
     private String haz = "";
-    private String mentettSzoveg = "", mentettHaz = "";
+    private String tipus = "";   // "hivas" / "email" / "" (Kira 2026-12-15)
+    private String mentettSzoveg = "", mentettHaz = "", mentettTipus = "";
     private EditText iras;
-    private TextView hazGomb;
+    private TextView hazGomb, tipusGomb;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kesleltetett = this::ment;
     private static final int KAMERA = 11, FOTO = 12;
@@ -74,6 +75,9 @@ public class SzerkesztoActivity extends Activity {
 
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kuka, v -> torles()), lap.ikonHely());
         lap.sav.addView(lap.ikon(this, R.drawable.ikon_kamera, v -> kamera()), lap.ikonHely());
+        tipusGomb = lap.kontur(this, "Típus", false);
+        tipusGomb.setOnClickListener(v -> tipusValaszto());
+        lap.sav.addView(tipusGomb, lap.gombHely(true));
         // A Ház gomb a maradék helyen, jobbra igazítva; hosszú háznévnél "…"-ra rövidül, a Mentés mindig kifér.
         android.widget.FrameLayout hazHely = new android.widget.FrameLayout(this);
         hazGomb = lap.kontur(this, "Ház", true);
@@ -94,6 +98,8 @@ public class SzerkesztoActivity extends Activity {
             JSONObject j = Tar.jegyzet(this, l);
             lid = l;
             haz = j.optString("haz");
+            tipus = j.optString("tipus");
+            mentettTipus = tipus;
             mentettSzoveg = j.optString("szoveg");
             mentettHaz = haz;
             iras.setText(mentettSzoveg);
@@ -109,6 +115,7 @@ public class SzerkesztoActivity extends Activity {
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
         hazFelirat();
+        tipusFelirat();
         kepekRajzol();
 
         TextWatcher figyelo = new TextWatcher() {
@@ -211,12 +218,13 @@ public class SzerkesztoActivity extends Activity {
 
     private void ment() {
         String szoveg = teljes();
-        if (szoveg.equals(mentettSzoveg) && haz.equals(mentettHaz)) return;
+        if (szoveg.equals(mentettSzoveg) && haz.equals(mentettHaz) && tipus.equals(mentettTipus)) return;
         if (lid == null && szoveg.trim().isEmpty()) return;
         if (lid == null) lid = Tar.ujLid();
-        Tar.helyiMentes(this, lid, szoveg, haz);
+        Tar.helyiMentes(this, lid, szoveg, haz, tipus);
         mentettSzoveg = szoveg;
         mentettHaz = haz;
+        mentettTipus = tipus;
         SzinkronJob.most(this);
         JegyzetWidget.frissit(this);
     }
@@ -226,6 +234,21 @@ public class SzerkesztoActivity extends Activity {
         super.onPause();
         h.removeCallbacks(kesleltetett);
         ment();
+    }
+
+    private void tipusFelirat() {
+        tipusGomb.setText("hivas".equals(tipus) ? "📞" : "email".equals(tipus) ? "✉" : "Típus");
+    }
+
+    /** Miről szól a jegyzet: telefonhívásról, e-mailről, vagy egyikről sem. */
+    private void tipusValaszto() {
+        String[] nevek = {"📞  Hívás", "✉  E-mail", "Nincs"};
+        String[] ertek = {"hivas", "email", ""};
+        new AlertDialog.Builder(this).setItems(nevek, (d, i) -> {
+            tipus = ertek[i];
+            tipusFelirat();
+            ment();
+        }).show();
     }
 
     private void hazValaszto() {

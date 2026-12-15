@@ -57,7 +57,7 @@ final class Tar {
     }
 
     /** A telefonon írt változás: azonnal elmenti, és megjelöli feltöltésre. */
-    static synchronized void helyiMentes(Context c, String lid, String szoveg, String haz) {
+    static synchronized void helyiMentes(Context c, String lid, String szoveg, String haz, String tipus) {
         JSONArray a = jegyzetek(c);
         JSONObject j = null;
         for (int i = 0; i < a.length(); i++) {
@@ -69,7 +69,7 @@ final class Tar {
                 j = new JSONObject().put("lid", lid).put("id", "").put("verzio", 0);
                 a.put(j);
             }
-            j.put("szoveg", szoveg).put("haz", haz == null ? "" : haz).put("modositva", most())
+            j.put("szoveg", szoveg).put("haz", haz == null ? "" : haz).put("tipus", tipus == null ? "" : tipus).put("modositva", most())
                     .put("piszkos", true).put("verzio", j.optInt("verzio") + 1).remove("hiba");
         } catch (Exception ignored) { }
         ment(c, a);

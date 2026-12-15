@@ -72,7 +72,8 @@ final class Felvetelek {
                 if (meret <= 0 || most - modositva < 20) continue; // még íródik
                 Uri fajl = ContentUris.withAppendedId(gyujt, k.getLong(0));
                 String szam = hivoSzama(c, modositva, k.getLong(5) / 1000);
-                if (szam != null) nev = "Hívás " + szam + " - " + nev;
+                // hívás felvétele: mentett névjegynél szám nélkül (a Névsor csak ismeretlen számokból épül)
+                if (szam != null) nev = szam.isEmpty() ? "Hívás - " + nev : "Hívás " + szam + " - " + nev;
                 if (feltolt(c, id, fajl, nev, meret, mime == null ? "audio/mpeg" : mime)) {
                     kesz.add(id);
                     p.edit().putStringSet("felv_kesz", new HashSet<>(kesz)).remove("felv_url_" + id).apply();
@@ -156,7 +157,8 @@ final class Felvetelek {
         } catch (SecurityException e) {
             return null;
         }
-        if (legjobb == null || (legNev != null && !legNev.trim().isEmpty())) return null;
+        if (legjobb == null) return null;
+        if (legNev != null && !legNev.trim().isEmpty()) return "";
         return legjobb.replaceAll("[^0-9+]", "");
     }
 
