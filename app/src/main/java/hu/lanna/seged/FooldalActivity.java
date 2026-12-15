@@ -30,6 +30,7 @@ public class FooldalActivity extends Activity {
             {R.drawable.csempe_jegyzet, "Jegyzet", JegyzetekActivity.class},
             {R.drawable.csempe_szamla, "Számlafotó", SzamlaActivity.class},
             {R.drawable.csempe_tulajdonos, "Tulajdonosi\nadatok", TulajdonosokActivity.class},
+            {R.drawable.csempe_ures, "Könyvelés", KonyvelesActivity.class},
     };
 
     // Arányok Kira mintaképéből (a képernyő szélességéhez mérve).

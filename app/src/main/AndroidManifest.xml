@@ -52,6 +52,13 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".KonyvelesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/TemaFo" />
+
+        <activity
             android:name=".SzamlaActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
