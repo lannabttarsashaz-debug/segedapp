@@ -29,7 +29,8 @@ public class FooldalActivity extends Activity {
     private static final Object[][] CSEMPEK = {
             {R.drawable.csempe_jegyzet, "Jegyzet", JegyzetekActivity.class},
             {R.drawable.csempe_szamla, "Számlafotó", SzamlaActivity.class},
-            {R.drawable.csempe_tulajdonos, "Tulajdonosi\nadatok", TulajdonosokActivity.class}, // ideiglenes kép, amíg Kira csempeképe megjön
+            {R.drawable.csempe_tulajdonos, "Tulajdonosi\nadatok", TulajdonosokActivity.class},
+            {R.drawable.csempe_ures, "Egyenlegek", TulajdonosokActivity.class, "egyenleg"}, // ideiglenes csempe, amíg Kira képe megjön
     };
 
     // Arányok Kira mintaképéből (a képernyő szélességéhez mérve).
@@ -106,7 +107,8 @@ public class FooldalActivity extends Activity {
             csempe.addView(t, tlp);
 
             Class<?> hova = (Class<?>) c[2];
-            csempe.setOnClickListener(v -> startActivity(new Intent(this, hova)));
+            String mod = c.length > 3 ? (String) c[3] : null;
+            csempe.setOnClickListener(v -> startActivity(new Intent(this, hova).putExtra("mod", mod)));
             csempe.setOnTouchListener((v, e) -> {
                 if (e.getAction() == MotionEvent.ACTION_DOWN) v.setAlpha(0.8f);
                 else if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) v.setAlpha(1f);
