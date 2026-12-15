@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * A mentésre váró telefonos számlák (net nélkül is lehet menteni: amint van net, felmegy).
- * Elem: {lid, hb (helyettesítő bizonylat kódja, ha az), haz, honap, nap, szallito, osszeg, sorszam, gkod, kp, megkerdezem, megis, pdf (fájl útja), hiba}
+ * Elem: {lid, haz, honap, nap, szallito, osszeg, sorszam, gkod, kp, megkerdezem, megis, pdf (fájl útja), hiba}
  * hiba = a szerver visszautasította (pl. dupla): nem küldjük újra magától, Kira dönt róla a Számla képernyőn.
  */
 final class Szamlak {
@@ -84,14 +84,6 @@ final class Szamlak {
     /** Egy számla elküldése. Vissza: a szerver válasza. Net nélkül Api.NincsNet kivétel. */
     static JSONObject kuld(Context c, JSONObject j) throws Exception {
         byte[] pdf = SzamlaPdf.olvas(new File(j.optString("pdf")));
-        if (!j.optString("hb").isEmpty()) {
-            // Helyettesítő bizonylat: csak a kód és a PDF megy, a Könyvelés tudja, hová tartozik.
-            return Api.hiv(c, new JSONObject()
-                    .put("muvelet", "telefon_helyettesito_ment")
-                    .put("muvelet_id", "tel-hb-" + j.optString("lid"))
-                    .put("kod", j.optString("hb"))
-                    .put("pdf", Base64.encodeToString(pdf, Base64.NO_WRAP)));
-        }
         JSONObject k = new JSONObject()
                 .put("muvelet", "telefon_szamla_ment")
                 .put("muvelet_id", "tel-szamla-" + j.optString("lid") + (j.optBoolean("megis") ? "-megis" : ""))
