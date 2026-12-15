@@ -33,3 +33,8 @@ android {
     }
     lint { abortOnError false; checkReleaseBuilds false }
 }
+
+dependencies {
+    // Google dokumentumszkenner (Play szolgáltatás): lapszél, kiegyenesítés, fehérítés a Számla fotózásához.
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
+}

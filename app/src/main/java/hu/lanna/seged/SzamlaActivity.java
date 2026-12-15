@@ -31,6 +31,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanner;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -49,6 +53,7 @@ import java.util.Locale;
  */
 public class SzamlaActivity extends Activity {
     private static final int FOTO = 7;
+    private static final int SZKEN = 8;
 
     private String lid;
     private final List<File> oldalak = new ArrayList<>();
@@ -295,7 +300,28 @@ public class SzamlaActivity extends Activity {
 
     // ---------------- Fotók ----------------
 
+    /** A Google dokumentumszkennere (lapszél, kiegyenesítés, fehérítés); ha a telefonon nem megy, a sima kamera. */
     private void fotoz() {
+        try {
+            GmsDocumentScannerOptions o = new GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(false)
+                    .setPageLimit(20)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                    .build();
+            GmsDocumentScanner sc = GmsDocumentScanning.getClient(o);
+            sc.getStartScanIntent(this)
+                    .addOnSuccessListener(is -> {
+                        try { startIntentSenderForResult(is, SZKEN, null, 0, 0, 0); }
+                        catch (Exception e) { kamera(); }
+                    })
+                    .addOnFailureListener(e -> kamera());
+        } catch (Throwable e) {
+            kamera();
+        }
+    }
+
+    private void kamera() {
         try {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Images.Media.DISPLAY_NAME, "lanna_szamla_" + System.currentTimeMillis() + ".jpg");
@@ -314,6 +340,16 @@ public class SzamlaActivity extends Activity {
     @Override
     protected void onActivityResult(int k, int r, Intent data) {
         super.onActivityResult(k, r, data);
+        if (k == SZKEN) {
+            List<Uri> l = new ArrayList<>();
+            if (r == RESULT_OK && data != null) {
+                GmsDocumentScanningResult e = GmsDocumentScanningResult.fromActivityResultIntent(data);
+                if (e != null && e.getPages() != null) for (GmsDocumentScanningResult.Page p : e.getPages()) l.add(p.getImageUri());
+            }
+            if (l.isEmpty()) { if (oldalak.isEmpty()) finish(); return; }
+            kepekBe(l, false);
+            return;
+        }
         if (k != FOTO) return;
         Uri u = fotoUri;
         fotoUri = null;
