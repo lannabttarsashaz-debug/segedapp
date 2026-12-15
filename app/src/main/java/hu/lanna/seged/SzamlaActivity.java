@@ -430,7 +430,82 @@ public class SzamlaActivity extends Activity {
             final String h = hiba;
             runOnUiThread(() -> {
                 allapotIr(h == null ? "" : h);
-                if (r != null && r.optBoolean("siker")) kitolt(r);
+                if (r != null && r.optBoolean("siker")) {
+                    JSONObject hb = r.optJSONObject("helyettesito");
+                    if (hb != null) hbMutat(hb);
+                    else kitolt(r);
+                }
+            });
+        }).start();
+    }
+
+    // ---------------- Helyettesítő bizonylat ----------------
+
+    /** A fotón a Könyvelés igazolásának kódja van: rövid ellenőrzés, aztán feltöltés a tételhez. */
+    private void hbMutat(JSONObject h) {
+        if (isFinishing()) return;
+        if (!h.optString("hiba").isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Helyettesítő bizonylat").setMessage(h.optString("hiba"))
+                    .setPositiveButton("Újrafotózom", (d, w) -> {
+                        for (File f : oldalak) f.delete();
+                        oldalak.clear();
+                        olvasva = false;
+                        kepsorRajzol();
+                        fotoz();
+                    })
+                    .setNegativeButton("Mégse", null).show();
+            return;
+        }
+        StringBuilder b = new StringBuilder();
+        b.append(h.optString("azon")).append("\n").append(h.optString("haz"));
+        if (!h.optString("mit").isEmpty()) b.append("\n").append(h.optString("mit"));
+        if (!h.optString("osszeg").isEmpty()) b.append("\n").append(ezres(szam(h.optString("osszeg")))).append(" Ft");
+        new AlertDialog.Builder(this).setTitle("Helyettesítő bizonylat").setMessage(b.toString())
+                .setPositiveButton("Feltöltés", (d, w) -> hbFeltolt(h))
+                .setNegativeButton("Mégse", null).setCancelable(false).show();
+    }
+
+    private void hbFeltolt(JSONObject h) {
+        allapotIr("Feltöltés…");
+        mentes.setEnabled(false);
+        final List<File> lapok = new ArrayList<>(oldalak);
+        new Thread(() -> {
+            String uzenet;
+            boolean kesz = false;
+            JSONObject j = null;
+            try {
+                File pdf = new File(Szamlak.mappa(this), lid + ".pdf");
+                try (java.io.FileOutputStream f = new java.io.FileOutputStream(pdf)) { f.write(SzamlaPdf.pdf(lapok)); }
+                j = new JSONObject().put("lid", lid).put("hb", h.optString("kod")).put("haz", h.optString("haz"))
+                        .put("szallito", "Helyettesítő biz. " + h.optString("azon")).put("osszeg", h.optString("osszeg"))
+                        .put("pdf", pdf.getAbsolutePath()).put("hiba", "");
+                Szamlak.kivesz(this, lid);
+                Szamlak.hozzaad(this, j);
+                for (File f : lapok) f.delete();
+                try {
+                    JSONObject v = Szamlak.kuld(this, j);
+                    if (v.optBoolean("siker")) {
+                        Szamlak.kivesz(this, lid);
+                        kesz = true;
+                        uzenet = v.optBoolean("mar") ? "Ez már fel volt töltve." : "Feltöltve: " + h.optString("haz") + " · " + h.optString("azon");
+                    } else {
+                        uzenet = v.optString("hiba", "Nem sikerült feltölteni.");
+                        Szamlak.jelol(this, lid, uzenet, false);
+                    }
+                } catch (Api.NincsNet e) {
+                    kesz = true;
+                    uzenet = "Nincs net: amint lesz, feltöltöm.";
+                    SzinkronJob.most(this);
+                }
+            } catch (Exception e) {
+                uzenet = e.getMessage() == null ? "Nem sikerült feltölteni." : e.getMessage();
+                if (j != null) Szamlak.jelol(this, lid, uzenet, false);
+            }
+            final String u = uzenet;
+            final boolean k = kesz;
+            runOnUiThread(() -> {
+                if (k) { Toast.makeText(this, u, Toast.LENGTH_LONG).show(); finish(); return; }
+                allapotIr(u); oldalak.clear(); kepsorRajzol(); frissit(); elakadtakMutat();
             });
         }).start();
     }
