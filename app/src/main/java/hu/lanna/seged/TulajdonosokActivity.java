@@ -53,8 +53,7 @@ public class TulajdonosokActivity extends Activity {
 
     // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya, 3 = levélírás
     private int szint = 0;
-    /** Egyenlegek mód: ugyanez a lap, de a tulajdonosok mellett az egyenleg látszik (a Könyvelés Befizetések számolásából). */
-    private boolean egyMod = false;
+    /** Egyenlegközlő a kártya alján (a Könyvelés Befizetések számolásából). */
     private Map<String, Object[]> egyenlegek = new HashMap<>();
     private int levelHonnan = 0;
     private String levelCim = "", levelNev = "", levelLid = "";
@@ -77,7 +76,6 @@ public class TulajdonosokActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        egyMod = "egyenleg".equals(getIntent().getStringExtra("mod"));
         getWindow().setStatusBarColor(0xFF1A0C24);
         getWindow().setNavigationBarColor(0xFF1D1027);
         w = getResources().getDisplayMetrics().widthPixels;
@@ -86,7 +84,7 @@ public class TulajdonosokActivity extends Activity {
         szuk = Typeface.create("sans-serif-condensed", Typeface.NORMAL);
 
         FrameLayout gyoker = new FrameLayout(this);
-        gyoker.setBackground(new Lap.Hatter(this, egyMod ? R.drawable.egy_hatter : R.drawable.tul_hatter, 360));
+        gyoker.setBackground(new Lap.Hatter(this, R.drawable.tul_hatter, 360));
 
         View cim = new View(this);
         cim.setOnClickListener(v -> vissza());
@@ -162,13 +160,13 @@ public class TulajdonosokActivity extends Activity {
         });
 
         hazak = Tulajdonosok.hazak(this);
-        if (egyMod) egyenlegek = Egyenlegek.betolt(this);
+        egyenlegek = Egyenlegek.betolt(this);
         mutat();
         new Thread(() -> {
             try {
                 if (Tulajdonosok.frissit(this)) runOnUiThread(() -> { hazak = Tulajdonosok.hazak(this); mutat(); });
             } catch (Exception ignored) { }
-            if (egyMod) try {
+            try {
                 if (Egyenlegek.frissit(this)) runOnUiThread(() -> { egyenlegek = Egyenlegek.betolt(this); mutat(); });
             } catch (Exception ignored) { }
         }).start();
@@ -248,18 +246,13 @@ public class TulajdonosokActivity extends Activity {
             String hely = (a.optString("lep").isEmpty() ? "" : a.optString("lep") + " lph. ") + a.optString("emelet");
             if (!hely.trim().isEmpty()) al += " · " + hely.trim();
             if (!a.optString("m2").isEmpty()) al += " · " + a.optString("m2") + " m²";
-            JSONObject eg = egyMod ? egyenleg(kartyaHaz, a) : null;
-            if (egyMod) {
-                String ho = egyHo(kartyaHaz);
-                if (!ho.isEmpty()) al += " · " + hoNev(ho, true) + " végi állapot";
-            }
             fejlec(nev, al);
-            if (egyMod) { egyKartya(eg, nv); adapter.notifyDataSetChanged(); lista.setSelection(0); return; }
             JSONArray t = a.optJSONArray("tel"), e = a.optJSONArray("email"), c = a.optJSONArray("cim");
             for (int i = 0; t != null && i < t.length(); i++) sorok.add(new Object[]{"adat", "Telefon", telSzep(t.optString(i)), "tel", t.optString(i)});
             for (int i = 0; e != null && i < e.length(); i++) sorok.add(new Object[]{"adat", "E-mail", e.optString(i), "level", e.optString(i)});
             for (int i = 0; c != null && i < c.length(); i++) sorok.add(new Object[]{"adat", "Levelezési cím", c.optString(i), "", ""});
             for (int i = 1; nv != null && i < nv.length(); i++) sorok.add(new Object[]{"adat", "Tulajdonostárs", nv.optString(i), "", ""});
+            egyKartya(kartyaHaz, egyenleg(kartyaHaz, a));
         }
         adapter.notifyDataSetChanged();
         lista.setSelection(0);
@@ -605,23 +598,14 @@ public class TulajdonosokActivity extends Activity {
         } catch (Exception e) { return ho; }
     }
 
-    /** Egyenleg a lista sorában (a telefon/levél ikonok helyén): tartozás pirosan. */
-    private void egyCimke(LinearLayout sor, String haz, JSONObject a) {
-        JSONObject e = egyenleg(haz, a);
-        if (e == null || e.isNull("egyenleg")) return;
+    /** Egyenlegközlő a kártya alján: bemélyedő csík, felirat, egyenleg, összesítő, hónapok. */
+    private void egyKartya(String haz, JSONObject e) {
+        if (e == null) return;
+        sorok.add(new Object[]{"egyfej"});
         double v = e.optDouble("egyenleg");
-        TextView t = szoveg(ft(v), kozepes, v < 0 ? PIROS : SOTET, 0.031f);
-        t.setPadding(Math.round(w * 0.02f), 0, 0, 0);
-        sor.addView(t);
-    }
-
-    private void egyKartya(JSONObject e, JSONArray nv) {
-        if (e == null) {
-            sorok.add(new Object[]{"egysor", egyenlegek.isEmpty() ? "Az egyenlegek még nem töltődtek le." : "Ehhez az albetéthez nincs egyenleg.", ""});
-            return;
-        }
-        double v = e.optDouble("egyenleg");
-        sorok.add(new Object[]{"egynagy", v < 0 ? "Tartozás" : v > 0 ? "Túlfizetés" : "Egyenleg", ft(Math.abs(v)), v < 0 ? PIROS : v > 0 ? ZOLD : SOTET});
+        String ho = egyHo(haz);
+        String cimke = (v < 0 ? "Tartozás" : v > 0 ? "Túlfizetés" : "Egyenleg") + (ho.isEmpty() ? "" : " · " + hoNev(ho, true) + " végéig");
+        sorok.add(new Object[]{"egynagy", cimke, ft(Math.abs(v)), v < 0 ? PIROS : v > 0 ? ZOLD : SOTET});
         if (e.has("kk")) sorok.add(new Object[]{"egysor", "Havi közös költség", ft(e.optDouble("kk"))});
         if (e.has("nyito")) sorok.add(new Object[]{"egysor", "Nyitó egyenleg", ft(e.optDouble("nyito"))});
         if (e.has("eloiras")) sorok.add(new Object[]{"egysor", "Előírás eddig", ft(e.optDouble("eloiras"))});
@@ -640,7 +624,6 @@ public class TulajdonosokActivity extends Activity {
                 sorok.add(new Object[]{"egyho", hoNev(x.optString("ho"), false), ft(el), ft(bf), bf + 0.5 < el ? PIROS : SOTET});
             }
         }
-        for (int i = 1; nv != null && i < nv.length(); i++) sorok.add(new Object[]{"egysor", "Tulajdonostárs", nv.optString(i)});
     }
 
     private class Adapter extends BaseAdapter {
@@ -681,8 +664,7 @@ public class TulajdonosokActivity extends Activity {
                     al.setPadding(0, Math.round(w * 0.006f), 0, 0);
                     ket.addView(al);
                     sor.addView(ket, new LinearLayout.LayoutParams(0, -2, 1));
-                    if (egyMod) egyCimke(sor, hazak.optJSONObject((Integer) s[1]).optString("nev"), a);
-                    else ikonok(sor, a);
+                    ikonok(sor, a);
                     break;
                 }
                 case "lepcso": {
@@ -696,10 +678,26 @@ public class TulajdonosokActivity extends Activity {
                     if (emSzel > 0) sor.addView(szoveg((String) s[2], szuk, SZURKE, EM_MERET), new LinearLayout.LayoutParams(emSzel, -2));
                     if (ajSzel > 0) sor.addView(szoveg((String) s[3], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(ajSzel, -2));
                     sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
-                    if ((Boolean) s[5]) {
-                        if (egyMod) egyCimke(sor, hazak.optJSONObject(hazIdx).optString("nev"), a);
-                        else ikonok(sor, a);
-                    }
+                    if ((Boolean) s[5]) ikonok(sor, a);
+                    break;
+                }
+                case "egyfej": {
+                    LinearLayout ket = new LinearLayout(TulajdonosokActivity.this);
+                    ket.setOrientation(LinearLayout.VERTICAL);
+                    int v = Math.max(2, Math.round(w * 0.0022f));
+                    View sot = new View(TulajdonosokActivity.this);
+                    sot.setBackgroundColor(0xFFA894BC);
+                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, v);
+                    slp.topMargin = Math.round(w * 0.03f);
+                    ket.addView(sot, slp);
+                    View vil = new View(TulajdonosokActivity.this);
+                    vil.setBackgroundColor(0xFFF4EEF8);
+                    ket.addView(vil, new LinearLayout.LayoutParams(-1, v));
+                    TextView c = szoveg("Egyenlegközlő", serif, SOTET, 0.042f);
+                    c.setPadding(0, Math.round(w * 0.03f), 0, 0);
+                    ket.addView(c);
+                    sor.setPadding(0, 0, 0, 0);
+                    sor.addView(ket, new LinearLayout.LayoutParams(-1, -2));
                     break;
                 }
                 case "egynagy": {
