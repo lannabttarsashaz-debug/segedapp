@@ -608,8 +608,6 @@ public class TulajdonosokActivity extends Activity {
         sorok.add(new Object[]{"egynagy", cimke, ft(Math.abs(v)), v < 0 ? PIROS : v > 0 ? ZOLD : SOTET});
         if (e.has("kk")) sorok.add(new Object[]{"egysor", "Havi közös költség", ft(e.optDouble("kk"))});
         if (e.has("nyito")) sorok.add(new Object[]{"egysor", "Nyitó egyenleg", ft(e.optDouble("nyito"))});
-        if (e.has("eloiras")) sorok.add(new Object[]{"egysor", "Előírás eddig", ft(e.optDouble("eloiras"))});
-        if (e.has("befizetve")) sorok.add(new Object[]{"egysor", "Befizetve eddig", ft(e.optDouble("befizetve"))});
         JSONObject u = e.optJSONObject("utolsoBefizetes");
         if (u != null && !u.optString("datum").isEmpty())
             sorok.add(new Object[]{"egysor", "Utolsó befizetés", u.optString("datum").replace('-', '.') + ". · " + ft(u.optDouble("osszeg"))});
