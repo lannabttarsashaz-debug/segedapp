@@ -162,6 +162,7 @@ public class TulajdonosokActivity extends Activity {
         hazak = Tulajdonosok.hazak(this);
         egyenlegek = Egyenlegek.betolt(this);
         mutat();
+        nyitKartya(getIntent().getStringExtra("haz"), getIntent().getStringExtra("alb"));
         new Thread(() -> {
             try {
                 if (Tulajdonosok.frissit(this)) runOnUiThread(() -> { hazak = Tulajdonosok.hazak(this); mutat(); });
@@ -304,6 +305,18 @@ public class TulajdonosokActivity extends Activity {
                 else if ("level".equals(s[3])) level((String) s[4], kartyaAlb);
                 break;
             default:
+        }
+    }
+
+    /** A hívókártyáról: egyből ennek a tulajdonosnak a kártyája. */
+    private void nyitKartya(String haz, String alb) {
+        if (haz == null || alb == null) return;
+        for (int i = 0; i < hazak.length(); i++) {
+            JSONObject h = hazak.optJSONObject(i);
+            if (!haz.equals(h.optString("nev"))) continue;
+            JSONArray al = h.optJSONArray("alb");
+            for (int k = 0; al != null && k < al.length(); k++)
+                if (alb.equals(al.optJSONObject(k).optString("id"))) { hazIdx = i; kartya(haz, al.optJSONObject(k), 1); return; }
         }
     }
 

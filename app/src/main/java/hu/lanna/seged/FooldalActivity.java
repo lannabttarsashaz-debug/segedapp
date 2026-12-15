@@ -126,12 +126,28 @@ public class FooldalActivity extends Activity {
             Tar.p(this).edit().putBoolean("engedely_kerve2", true).apply();
             requestPermissions(new String[]{Felvetelek.engedelyNeve(), android.Manifest.permission.READ_CALL_LOG}, 1);
         }
+        if (!Tar.p(this).getBoolean("engedely_kerve3", false)) { // hívókártya: hívás állapota (Kira 2026-12-15)
+            Tar.p(this).edit().putBoolean("engedely_kerve3", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG}, 2);
+        } else hivoKartyaEngedely();
         SzinkronJob.utemez(this);
+    }
+
+    /** A hívókártyához a „Megjelenítés más alkalmazások felett” engedély kell: egyszer elvisz a beállításhoz. */
+    private void hivoKartyaEngedely() {
+        if (android.provider.Settings.canDrawOverlays(this) || Tar.p(this).getBoolean("hivo_overlay_kerve", false)) return;
+        Tar.p(this).edit().putBoolean("hivo_overlay_kerve", true).apply();
+        new android.app.AlertDialog.Builder(this)
+                .setMessage("A hívókártyához kapcsold be: Megjelenítés más alkalmazások felett.")
+                .setPositiveButton("Beállítás", (d, x) -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName()))))
+                .setNegativeButton("Később", null).show();
     }
 
     @Override
     public void onRequestPermissionsResult(int k, String[] e, int[] r) {
         SzinkronJob.most(this);
+        if (k == 2) hivoKartyaEngedely();
     }
 
     /** Akkora betűméret (px), hogy a szöveg épp a megadott szélességű legyen. */
