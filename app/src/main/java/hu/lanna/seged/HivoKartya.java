@@ -135,14 +135,38 @@ final class HivoKartya {
         }
     }
 
-    /** A tulajdonosi megjegyzés teljes szövege, a név alatt legfelül. */
+    /** A tulajdonosi megjegyzések a név alatt legfelül: dátum + 3 sor; koppintásra ott helyben lenyílik (Kira 2026-12-16). */
+    private static final java.util.List<TextView> MEGJ_SZOVEG = new java.util.ArrayList<>();
+
     private static void megjRajz(Context c, LinearLayout hova, Hivo h, int w) {
         hova.removeAllViews();
-        if (h.megj.isEmpty()) return;
-        hova.addView(cimke(c, "Megjegyzés", w));
-        TextView t = szoveg(c, h.megj, null, SOTET, w * 0.036f, Integer.MAX_VALUE);
-        t.setPadding(0, Math.round(w * 0.008f), 0, 0);
-        hova.addView(t);
+        MEGJ_SZOVEG.clear();
+        if (h.megjek.isEmpty()) return;
+        hova.addView(cimke(c, h.megjek.size() > 1 ? "Megjegyzések" : "Megjegyzés", w));
+        for (JSONObject x : h.megjek) {
+            TextView d = szoveg(c, TulMegj.datum(x.optString("letrehozva")), null, SZURKE, w * 0.028f, 1);
+            d.setPadding(0, Math.round(w * 0.014f), 0, 0);
+            hova.addView(d);
+            TextView t = szoveg(c, x.optString("szoveg").trim(), null, SOTET, w * 0.035f, 3);
+            t.setTag(Boolean.FALSE);
+            hova.addView(t);
+            MEGJ_SZOVEG.add(t);
+        }
+    }
+
+    /** Ha a koppintás egy megjegyzésre esett, az lenyílik / visszacsukódik; true = elintézve. */
+    private static boolean megjKoppant(float rx, float ry) {
+        android.graphics.Rect r = new android.graphics.Rect();
+        for (TextView t : MEGJ_SZOVEG) {
+            if (!t.getGlobalVisibleRect(r)) continue;
+            r.top -= t.getLineHeight(); // a dátumsor is számít
+            if (!r.contains(Math.round(rx), Math.round(ry))) continue;
+            boolean ny = !(Boolean) t.getTag();
+            t.setTag(ny);
+            t.setMaxLines(ny ? Integer.MAX_VALUE : 3);
+            return true;
+        }
+        return false;
     }
 
     /** „Utoljára”: a jegyzetek teljes szövege, fölötte a típusa (hívás / e-mail) és a dátuma. */
@@ -218,7 +242,7 @@ final class HivoKartya {
                         else { setTranslationX(0); setAlpha(1f); }
                         return true;
                     }
-                    if (!mozdult) { super.dispatchTouchEvent(ev); koppintas.run(); return true; }
+                    if (!mozdult) { super.dispatchTouchEvent(ev); if (!megjKoppant(ev.getRawX(), ev.getRawY())) koppintas.run(); return true; }
                     break;
                 case MotionEvent.ACTION_CANCEL:
                     setTranslationX(0); setAlpha(1f);

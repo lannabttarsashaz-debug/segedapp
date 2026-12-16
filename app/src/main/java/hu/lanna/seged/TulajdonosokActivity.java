@@ -172,7 +172,7 @@ public class TulajdonosokActivity extends Activity {
                 if (Egyenlegek.frissit(this)) runOnUiThread(() -> { egyenlegek = Egyenlegek.betolt(this); mutat(); });
             } catch (Exception ignored) { }
             try {
-                if (TulMegj.frissit(this)) runOnUiThread(() -> { if (szint != 4) mutat(); });
+                if (TulMegj.frissit(this)) runOnUiThread(() -> { if (szint != 4) mutat(); else if (megjSzerkId == null) megjRajz(); });
             } catch (Exception ignored) { }
         }).start();
     }
@@ -204,7 +204,7 @@ public class TulajdonosokActivity extends Activity {
         urlap.setVisibility(szint == 3 ? View.VISIBLE : View.GONE);
         megjLap.setVisibility(szint == 4 ? View.VISIBLE : View.GONE);
         if (szint == 4) {
-            fejlec(kartyaNev(), "Megjegyzés");
+            fejlec(kartyaNev(), "Megjegyzések");
             adapter.notifyDataSetChanged();
             return;
         }
@@ -603,12 +603,13 @@ public class TulajdonosokActivity extends Activity {
 
     // ---------- tulajdonosi megjegyzés (Kira 2026-12-16) ----------
 
-    private LinearLayout megjLap;
+    private LinearLayout megjLap, megjLista;
     private android.widget.ScrollView megjGorg;
-    private TextView megjOlvas, megjGomb;
+    private TextView megjGomb;
     private EditText megjSzerk;
-    private boolean megjIras;
-    private String megjEredeti = "";
+    /** null = lista; "" = új megjegyzés írása; más = annak a megjegyzésnek a szerkesztése */
+    private String megjSzerkId = null;
+    private String megjEredeti = "", megjNyitott = null;
 
     private String kartyaNev() {
         JSONArray nv = kartyaAlb == null ? null : kartyaAlb.optJSONArray("nevek");
@@ -667,13 +668,9 @@ public class TulajdonosokActivity extends Activity {
         megjGorg = new android.widget.ScrollView(this);
         megjGorg.setVerticalScrollBarEnabled(false);
         megjGorg.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        megjOlvas = new TextView(this);
-        megjOlvas.setTextColor(SOTET);
-        megjOlvas.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.037f);
-        megjOlvas.setLineSpacing(0, 1.15f);
-        megjOlvas.setTextIsSelectable(true);
-        megjOlvas.setPadding(0, Math.round(w * 0.02f), 0, Math.round(w * 0.02f));
-        megjGorg.addView(megjOlvas);
+        megjLista = new LinearLayout(this);
+        megjLista.setOrientation(LinearLayout.VERTICAL);
+        megjGorg.addView(megjLista);
         megjLap.addView(megjGorg, new LinearLayout.LayoutParams(-1, 0, 1));
         megjSzerk = mezo(false);
         megjLap.addView(megjSzerk, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -687,7 +684,7 @@ public class TulajdonosokActivity extends Activity {
         g.setColor(SOTET);
         megjGomb.setBackground(g);
         megjGomb.setPadding(Math.round(w * 0.07f), 0, Math.round(w * 0.07f), 0);
-        megjGomb.setOnClickListener(v -> { if (megjIras) { megjMent(); megjMod(false); } else megjMod(true); });
+        megjGomb.setOnClickListener(v -> { if (megjSzerkId != null) { megjMent(); megjListaMod(); } else megjIrni(""); });
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, Math.round(w * 0.1f));
         glp.gravity = Gravity.END;
         glp.topMargin = Math.round(w * 0.03f);
@@ -696,44 +693,114 @@ public class TulajdonosokActivity extends Activity {
     }
 
     private void megjNyit() {
-        megjEredeti = TulMegj.szoveg(this, kartyaHaz, kartyaAlb.optString("id"));
-        megjOlvas.setText(megjEredeti);
-        megjSzerk.setText(megjEredeti);
+        megjNyitott = null;
         szint = 4;
         mutat();
-        megjMod(megjEredeti.isEmpty()); // üresen rögtön írni lehet
+        if (TulMegj.van(this, kartyaHaz, kartyaAlb.optString("id"))) megjListaMod(); else megjIrni(""); // üresen rögtön írni lehet
     }
 
-    private void megjMod(boolean iras) {
-        megjIras = iras;
-        megjGorg.setVisibility(iras ? View.GONE : View.VISIBLE);
-        megjSzerk.setVisibility(iras ? View.VISIBLE : View.GONE);
-        megjGomb.setText(iras ? "Mentés" : "Szerkesztés");
-        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (iras) {
-            megjSzerk.requestFocus();
-            megjSzerk.setSelection(megjSzerk.length());
-            imm.showSoftInput(megjSzerk, 0);
-        } else {
-            imm.hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
-            megjOlvas.setText(megjEredeti);
+    /** A lakás megjegyzései: dátum + 3 sor; koppintásra lenyílik, alatta Szerkesztés és kuka. */
+    private void megjListaMod() {
+        megjSzerkId = null;
+        megjGorg.setVisibility(View.VISIBLE);
+        megjSzerk.setVisibility(View.GONE);
+        megjGomb.setText("Új megjegyzés");
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
+        megjRajz();
+    }
+
+    private void megjRajz() {
+        megjLista.removeAllViews();
+        List<JSONObject> l = TulMegj.lista(this, kartyaHaz, kartyaAlb.optString("id"));
+        for (int n = 0; n < l.size(); n++) {
+            JSONObject x = l.get(n);
+            boolean nyitva = x.optString("id").equals(megjNyitott);
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.VERTICAL);
+            int p = Math.round(w * 0.025f);
+            b.setPadding(0, p, 0, p);
+            TextView d = szoveg(TulMegj.datum(x.optString("letrehozva")), null, SZURKE, 0.028f);
+            b.addView(d);
+            TextView t = new TextView(this);
+            t.setText(x.optString("szoveg"));
+            t.setTextColor(SOTET);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.036f);
+            t.setLineSpacing(0, 1.12f);
+            t.setPadding(0, Math.round(w * 0.006f), 0, 0);
+            if (!nyitva) { t.setMaxLines(3); t.setEllipsize(TextUtils.TruncateAt.END); }
+            else t.setTextIsSelectable(true);
+            b.addView(t);
+            if (nyitva) {
+                LinearLayout gs = new LinearLayout(this);
+                gs.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                gs.setPadding(0, Math.round(w * 0.02f), 0, 0);
+                View kuka = korIkon(R.drawable.ikon_kuka, false, v -> new AlertDialog.Builder(this).setMessage("Törlöd ezt a megjegyzést?")
+                        .setPositiveButton("Törlés", (dd, ii) -> { TulMegj.torol(this, x); megjNyitott = null; megjRajz(); megjFeltolt(); })
+                        .setNegativeButton("Mégse", null).show());
+                gs.addView(kuka, ikonHely());
+                TextView sz = szoveg("Szerkesztés", kozepes, SOTET, 0.033f);
+                sz.setGravity(Gravity.CENTER);
+                GradientDrawable g = new GradientDrawable();
+                g.setCornerRadius(w * 0.045f);
+                g.setStroke(Math.max(2, Math.round(w * 0.0028f)), KONTUR);
+                g.setColor(0x14FFFFFF);
+                sz.setBackground(g);
+                sz.setPadding(Math.round(w * 0.05f), 0, Math.round(w * 0.05f), 0);
+                sz.setOnClickListener(v -> megjIrni(x.optString("id")));
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, Math.round(w * 0.085f));
+                slp.leftMargin = Math.round(w * 0.025f);
+                gs.addView(sz, slp);
+                b.addView(gs);
+            }
+            b.setOnClickListener(v -> { megjNyitott = nyitva ? null : x.optString("id"); megjRajz(); });
+            if (n > 0) {
+                View vo = new View(this);
+                vo.setBackgroundColor(VONAL);
+                megjLista.addView(vo, new LinearLayout.LayoutParams(-1, Math.max(2, Math.round(w * 0.002f))));
+            }
+            megjLista.addView(b, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
-    /** Mentés a telefonon, feltöltés a háttérben (net nélkül később). */
+    /** Írás: id "" = új megjegyzés, egyébként annak a szerkesztése. */
+    private void megjIrni(String id) {
+        megjSzerkId = id;
+        megjEredeti = "";
+        if (!id.isEmpty())
+            for (JSONObject x : TulMegj.lista(this, kartyaHaz, kartyaAlb.optString("id")))
+                if (id.equals(x.optString("id"))) megjEredeti = x.optString("szoveg");
+        megjSzerk.setText(megjEredeti);
+        megjGorg.setVisibility(View.GONE);
+        megjSzerk.setVisibility(View.VISIBLE);
+        megjGomb.setText("Mentés");
+        megjSzerk.requestFocus();
+        megjSzerk.setSelection(megjSzerk.length());
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(megjSzerk, 0);
+    }
+
+    /** Mentés a telefonon, feltöltés a háttérben (net nélkül később). Üres új megjegyzés nem mentődik. */
     private void megjMent() {
+        if (megjSzerkId == null) return;
         String uj = megjSzerk.getText().toString().trim();
-        if (uj.equals(megjEredeti)) return;
-        megjEredeti = uj;
-        TulMegj.ment(this, kartyaHaz, kartyaAlb.optString("id"), kartyaNev(), uj);
+        if (uj.equals(megjEredeti.trim())) return;
+        if (megjSzerkId.isEmpty() && uj.isEmpty()) return;
+        String id = megjSzerkId.isEmpty() ? TulMegj.ujId() : megjSzerkId;
+        TulMegj.ment(this, id, kartyaHaz, kartyaAlb.optString("id"), kartyaNev(), uj);
+        megjNyitott = uj.isEmpty() ? null : id;
+        megjFeltolt();
+    }
+
+    private void megjFeltolt() {
         new Thread(() -> { try { TulMegj.frissit(this); } catch (Exception ignored) { } }).start();
     }
 
-    /** Vissza: írás közben a változás mentődik (mint a jegyzeteknél), aztán a kártya. */
+    /** Vissza: írás közben a változás mentődik (mint a jegyzeteknél) és a lista jön; a listából a kártya. */
     private void megjBezar() {
-        if (megjIras) megjMent();
-        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        imm.hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
+        if (megjSzerkId != null) {
+            megjMent();
+            if (TulMegj.van(this, kartyaHaz, kartyaAlb.optString("id"))) { megjListaMod(); return; }
+        }
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
         szint = 2;
         mutat();
     }
