@@ -173,17 +173,12 @@ public class SzamlaActivity extends Activity {
         kpSor.setOrientation(LinearLayout.HORIZONTAL);
         kpSor.setGravity(Gravity.CENTER_VERTICAL);
         keszpenz = new Button(this);
-        keszpenz.setText("Készpénz");
+        keszpenz.setText("KP kerekítés"); // Kira 2026-12-16: hogy látsszon, mire való
         kartya = new Button(this);
         kartya.setText("Kártya");
         pzSor = new TextView(this);
         pzSor.setTextSize(16);
         pzSor.setPadding(Kinezet.dp(this, 12), 0, 0, 0);
-        // Kira 2026-12-16: a Készpénz/Kártya gomb nem kell a képernyőre; a számla szövegéből felismert
-        // készpénznél a kerekítés (12-10 szabály) továbbra is magától megtörténik.
-        keszpenz.setVisibility(View.GONE);
-        kartya.setVisibility(View.GONE);
-        pzSor.setPadding(0, 0, 0, 0);
         kpSor.addView(keszpenz);
         kpSor.addView(kartya);
         kpSor.addView(pzSor);
