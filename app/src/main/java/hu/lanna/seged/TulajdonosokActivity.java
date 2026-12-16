@@ -719,7 +719,7 @@ public class TulajdonosokActivity extends Activity {
             b.setOrientation(LinearLayout.VERTICAL);
             int p = Math.round(w * 0.025f);
             b.setPadding(0, p, 0, p);
-            TextView d = szoveg(TulMegj.datum(x.optString("letrehozva")), null, SZURKE, 0.028f);
+            TextView d = szoveg((x.optBoolean("rogzitve") ? "📌 " : "") + TulMegj.datum(x.optString("letrehozva")), null, SZURKE, 0.028f);
             b.addView(d);
             TextView t = new TextView(this);
             t.setText(x.optString("szoveg"));
@@ -738,6 +738,19 @@ public class TulajdonosokActivity extends Activity {
                         .setPositiveButton("Törlés", (dd, ii) -> { TulMegj.torol(this, x); megjNyitott = null; megjRajz(); megjFeltolt(); })
                         .setNegativeButton("Mégse", null).show());
                 gs.addView(kuka, ikonHely());
+                boolean rg = x.optBoolean("rogzitve");
+                TextView rog = szoveg(rg ? "Levétel" : "Rögzítés", kozepes, SOTET, 0.033f);
+                rog.setGravity(Gravity.CENTER);
+                GradientDrawable rgd = new GradientDrawable();
+                rgd.setCornerRadius(w * 0.045f);
+                rgd.setStroke(Math.max(2, Math.round(w * 0.0028f)), KONTUR);
+                rgd.setColor(0x14FFFFFF);
+                rog.setBackground(rgd);
+                rog.setPadding(Math.round(w * 0.05f), 0, Math.round(w * 0.05f), 0);
+                rog.setOnClickListener(v -> { TulMegj.rogzit(this, x, !rg); megjRajz(); megjFeltolt(); });
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, Math.round(w * 0.085f));
+                rlp.leftMargin = Math.round(w * 0.025f);
+                gs.addView(rog, rlp);
                 TextView sz = szoveg("Szerkesztés", kozepes, SOTET, 0.033f);
                 sz.setGravity(Gravity.CENTER);
                 GradientDrawable g = new GradientDrawable();

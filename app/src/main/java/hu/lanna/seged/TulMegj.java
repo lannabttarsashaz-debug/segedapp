@@ -51,7 +51,8 @@ final class TulMegj {
             JSONObject x = m.optJSONObject(it.next());
             if (x != null && haz.equals(x.optString("haz")) && alb.equals(x.optString("alb"))) l.add(x);
         }
-        l.sort((a, b) -> b.optString("letrehozva").compareTo(a.optString("letrehozva")));
+        l.sort((a, b) -> a.optBoolean("rogzitve") != b.optBoolean("rogzitve") ? (a.optBoolean("rogzitve") ? -1 : 1)
+                : b.optString("letrehozva").compareTo(a.optString("letrehozva"))); // rögzítettek mindig felül
         return l;
     }
 
@@ -68,8 +69,18 @@ final class TulMegj {
         return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date());
     }
 
-    /** Új vagy módosított megjegyzés (id = ujId() az újnál); üres szöveg = törlés. */
+    /** Új vagy módosított megjegyzés (id = ujId() az újnál); üres szöveg = törlés. A rögzítés marad, ami volt. */
     static synchronized void ment(Context c, String id, String haz, String alb, String nev, String szoveg) {
+        JSONObject x = olvas(c).optJSONObject("m").optJSONObject(id);
+        ment(c, id, haz, alb, nev, szoveg, x != null && x.optBoolean("rogzitve"));
+    }
+
+    /** Rögzítés / levétel (Kira 2026-12-16): a rögzített megjegyzések mindig felül vannak. */
+    static void rogzit(Context c, JSONObject x, boolean r) {
+        ment(c, x.optString("id"), x.optString("haz"), x.optString("alb"), "", x.optString("szoveg"), r);
+    }
+
+    private static synchronized void ment(Context c, String id, String haz, String alb, String nev, String szoveg, boolean rogzitve) {
         try {
             JSONObject o = olvas(c);
             String sz = szoveg == null ? "" : szoveg.trim();
@@ -79,10 +90,10 @@ final class TulMegj {
                 JSONObject x = m.optJSONObject(id);
                 String t = most();
                 if (x == null) x = new JSONObject().put("id", id).put("haz", haz).put("alb", alb).put("letrehozva", t);
-                m.put(id, x.put("szoveg", sz).put("modositva", t));
+                m.put(id, x.put("szoveg", sz).put("modositva", t).put("rogzitve", rogzitve));
             }
             o.optJSONObject("var").put(id, new JSONObject().put("id", id).put("haz", haz).put("alb", alb).put("nev", nev == null ? "" : nev)
-                    .put("szoveg", sz).put("torol", sz.isEmpty()).put("v", System.currentTimeMillis()));
+                    .put("szoveg", sz).put("rogzitve", rogzitve).put("torol", sz.isEmpty()).put("v", System.currentTimeMillis()));
             ir(c, o);
         } catch (Exception ignored) { }
     }
@@ -99,7 +110,7 @@ final class TulMegj {
             JSONObject v = Api.hiv(c, new JSONObject().put("muvelet", "telefon_tul_megjegyzes_ment")
                     .put("muvelet_id", "tm-" + id + "-" + x.optLong("v")).put("id", id)
                     .put("haz", x.optString("haz")).put("alb", x.optString("alb")).put("nev", x.optString("nev"))
-                    .put("szoveg", x.optString("szoveg")).put("torol", x.optBoolean("torol")));
+                    .put("szoveg", x.optString("szoveg")).put("rogzitve", x.optBoolean("rogzitve")).put("torol", x.optBoolean("torol")));
             if (!v.optBoolean("siker")) throw new Exception(v.optString("hiba"));
             synchronized (TulMegj.class) {
                 JSONObject o = olvas(c);

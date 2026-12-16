@@ -144,7 +144,7 @@ final class HivoKartya {
         if (h.megjek.isEmpty()) return;
         hova.addView(cimke(c, h.megjek.size() > 1 ? "Megjegyzések" : "Megjegyzés", w));
         for (JSONObject x : h.megjek) {
-            TextView d = szoveg(c, TulMegj.datum(x.optString("letrehozva")), null, SZURKE, w * 0.028f, 1);
+            TextView d = szoveg(c, (x.optBoolean("rogzitve") ? "📌 " : "") + TulMegj.datum(x.optString("letrehozva")), null, SZURKE, w * 0.028f, 1);
             d.setPadding(0, Math.round(w * 0.014f), 0, 0);
             hova.addView(d);
             TextView t = szoveg(c, x.optString("szoveg").trim(), null, SOTET, w * 0.035f, 3);
