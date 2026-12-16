@@ -18,7 +18,7 @@ import java.util.Set;
  * tulajdonos (Tulajdonosi adatok), Névsor, a hozzá tartozó jegyzetek, egyenleg.
  */
 final class Hivo {
-    String nev = "", haz = "", hely = "", albId = "";
+    String nev = "", haz = "", hely = "", albId = "", megj = "";
     final List<String> emailek = new ArrayList<>();
     final List<JSONObject> jegyzetek = new ArrayList<>();
     Double egyenleg = null;
@@ -87,6 +87,8 @@ final class Hivo {
             if (ez) h.jegyzetek.add(j);
             if (h.jegyzetek.size() >= 3) break;
         }
+        // tulajdonosi megjegyzés (Kira 2026-12-16)
+        h.megj = TulMegj.szoveg(c, h.haz, h.albId).trim();
         // 4. egyenleg
         if (!h.albId.isEmpty()) {
             Object[] eh = Egyenlegek.betolt(c).get(h.haz);

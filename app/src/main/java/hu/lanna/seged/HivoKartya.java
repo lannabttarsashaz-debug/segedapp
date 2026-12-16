@@ -59,6 +59,10 @@ final class HivoKartya {
         String al = h.nev.isEmpty() ? "" : h.haz;
         if (!h.hely.isEmpty()) al += (al.isEmpty() ? "" : " · ") + h.hely;
         if (!al.isEmpty()) k.addView(szoveg(c, al, null, SZURKE, w * 0.032f, 1));
+        LinearLayout megj = new LinearLayout(c);
+        megj.setOrientation(LinearLayout.VERTICAL);
+        k.addView(megj);
+        megjRajz(c, megj, h, w);
         if (h.egyenleg != null && h.egyenleg < -0.5) {
             TextView e = szoveg(c, "Tartozás: " + ft(-h.egyenleg), Typeface.create("sans-serif-medium", Typeface.NORMAL), PIROS, w * 0.035f, 1);
             e.setPadding(0, Math.round(w * 0.012f), 0, 0);
@@ -102,9 +106,10 @@ final class HivoKartya {
         // a legfrissebb jegyzetek a szerverről (ha az appot rég nem nyitották meg)
         new Thread(() -> {
             try {
-                Szinkron.letolt(c);
+                try { TulMegj.frissit(c); } catch (Exception ignored) { }
+                try { Szinkron.letolt(c); } catch (Exception ignored) { }
                 Hivo uj = Hivo.keres(c, szam);
-                if (uj != null) fo.post(() -> { if (nezet == sajat) jegyzetRajz(c, jegyzetek, uj, w); });
+                if (uj != null) fo.post(() -> { if (nezet == sajat) { megjRajz(c, megj, uj, w); jegyzetRajz(c, jegyzetek, uj, w); } });
             } catch (Exception ignored) { }
         }).start();
         if (!h.emailek.isEmpty()) {
@@ -128,6 +133,16 @@ final class HivoKartya {
                 } catch (Exception ignored) { }
             }).start();
         }
+    }
+
+    /** A tulajdonosi megjegyzés teljes szövege, a név alatt legfelül. */
+    private static void megjRajz(Context c, LinearLayout hova, Hivo h, int w) {
+        hova.removeAllViews();
+        if (h.megj.isEmpty()) return;
+        hova.addView(cimke(c, "Megjegyzés", w));
+        TextView t = szoveg(c, h.megj, null, SOTET, w * 0.036f, Integer.MAX_VALUE);
+        t.setPadding(0, Math.round(w * 0.008f), 0, 0);
+        hova.addView(t);
     }
 
     /** „Utoljára”: a jegyzetek teljes szövege, fölötte a típusa (hívás / e-mail) és a dátuma. */

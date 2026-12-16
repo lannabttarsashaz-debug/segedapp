@@ -51,7 +51,7 @@ public class TulajdonosokActivity extends Activity {
     private Typeface serif, kozepes, szuk;
     private JSONArray hazak = new JSONArray();
 
-    // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya, 3 = levélírás
+    // Állapot: 0 = főoldal (házak / keresés), 1 = ház, 2 = kártya, 3 = levélírás, 4 = tulajdonosi megjegyzés
     private int szint = 0;
     /** Egyenlegközlő a kártya alján (a Könyvelés Befizetések számolásából). */
     private Map<String, Object[]> egyenlegek = new HashMap<>();
@@ -148,6 +148,7 @@ public class TulajdonosokActivity extends Activity {
         lista.setOnItemClickListener((p, v, i, id) -> katt(i));
         tart.addView(lista, new LinearLayout.LayoutParams(-1, 0, 1));
         urlapEpit(tart);
+        megjEpit(tart);
 
         setContentView(gyoker);
         // Nyitott billentyűzetnél a szövegírás kapja a papír teljes magasságát.
@@ -170,6 +171,9 @@ public class TulajdonosokActivity extends Activity {
             try {
                 if (Egyenlegek.frissit(this)) runOnUiThread(() -> { egyenlegek = Egyenlegek.betolt(this); mutat(); });
             } catch (Exception ignored) { }
+            try {
+                if (TulMegj.frissit(this)) runOnUiThread(() -> { if (szint != 4) mutat(); });
+            } catch (Exception ignored) { }
         }).start();
     }
 
@@ -177,6 +181,7 @@ public class TulajdonosokActivity extends Activity {
     public void onBackPressed() { vissza(); }
 
     private void vissza() {
+        if (szint == 4) { megjBezar(); return; }
         if (szint == 3) {
             if (targy.length() + szoveg.length() == 0) { levelBezar(); return; }
             new AlertDialog.Builder(this).setMessage("Elveted a levelet?")
@@ -195,8 +200,14 @@ public class TulajdonosokActivity extends Activity {
         fej.removeAllViews();
         fej.setVisibility(View.VISIBLE);
         kereso.setVisibility(szint == 0 ? View.VISIBLE : View.GONE);
-        lista.setVisibility(szint == 3 ? View.GONE : View.VISIBLE);
+        lista.setVisibility(szint >= 3 ? View.GONE : View.VISIBLE);
         urlap.setVisibility(szint == 3 ? View.VISIBLE : View.GONE);
+        megjLap.setVisibility(szint == 4 ? View.VISIBLE : View.GONE);
+        if (szint == 4) {
+            fejlec(kartyaNev(), "Megjegyzés");
+            adapter.notifyDataSetChanged();
+            return;
+        }
         if (szint == 3) {
             fejlec(levelNev.isEmpty() ? levelCim : levelNev, "Címzett: " + levelCim);
             adapter.notifyDataSetChanged();
@@ -249,6 +260,7 @@ public class TulajdonosokActivity extends Activity {
             if (!hely.trim().isEmpty()) al += " · " + hely.trim();
             if (!a.optString("m2").isEmpty()) al += " · " + a.optString("m2") + " m²";
             fejlec(nev, al);
+            konyvFejbe(v -> megjNyit());
             JSONArray t = a.optJSONArray("tel"), e = a.optJSONArray("email"), c = a.optJSONArray("cim");
             for (int i = 0; t != null && i < t.length(); i++) sorok.add(new Object[]{"adat", "Telefon", telSzep(t.optString(i)), "tel", t.optString(i)});
             for (int i = 0; e != null && i < e.length(); i++) sorok.add(new Object[]{"adat", "E-mail", e.optString(i), "level", e.optString(i)});
@@ -589,6 +601,143 @@ public class TulajdonosokActivity extends Activity {
         if (e != null && e.length() > 0) sor.addView(korIkon(R.drawable.ikon_level, false, v -> elerhetoseg(e, false, a)), ikonHely());
     }
 
+    // ---------- tulajdonosi megjegyzés (Kira 2026-12-16) ----------
+
+    private LinearLayout megjLap;
+    private android.widget.ScrollView megjGorg;
+    private TextView megjOlvas, megjGomb;
+    private EditText megjSzerk;
+    private boolean megjIras;
+    private String megjEredeti = "";
+
+    private String kartyaNev() {
+        JSONArray nv = kartyaAlb == null ? null : kartyaAlb.optJSONArray("nevek");
+        return nv != null && nv.length() > 0 ? nv.optString(0) : kartyaHaz;
+    }
+
+    /** A könyv (emberke nélkül) a kártya fejlécének jobb oldalán; mindig ugyanolyan. */
+    private void konyvFejbe(View.OnClickListener katt) {
+        if (fej.getChildCount() < 2) return;
+        LinearLayout bal = new LinearLayout(this);
+        bal.setOrientation(LinearLayout.VERTICAL);
+        View c = fej.getChildAt(0), al = fej.getChildAt(1);
+        fej.removeView(c);
+        fej.removeView(al);
+        bal.addView(c);
+        bal.addView(al);
+        LinearLayout sor = new LinearLayout(this);
+        sor.setGravity(Gravity.CENTER_VERTICAL);
+        sor.addView(bal, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView k = new ImageView(this);
+        k.setImageResource(R.drawable.ikon_megjegyzes);
+        k.setColorFilter(SOTET);
+        int p = Math.round(w * 0.01f);
+        k.setPadding(p, p, p, p);
+        k.setOnClickListener(katt);
+        int m = Math.round(w * 0.12f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(m, m);
+        lp.leftMargin = Math.round(w * 0.02f);
+        sor.addView(k, lp);
+        fej.addView(sor, 0, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** Név, utána kis könyv, ha van megjegyzés. */
+    private void nevKonyvvel(LinearLayout sor, String nev, float meret, boolean konyv) {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = szoveg(nev, serif, SOTET, meret);
+        b.addView(t, new LinearLayout.LayoutParams(-2, -2, 0));
+        if (konyv) {
+            ImageView k = new ImageView(this);
+            k.setImageResource(R.drawable.ikon_megjegyzes);
+            k.setColorFilter(SOTET);
+            int m = Math.round(w * meret * 1.25f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(m, m);
+            lp.leftMargin = Math.round(w * 0.015f);
+            b.addView(k, lp);
+            t.setMaxWidth(Math.round(w * 0.5f));
+        }
+        sor.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
+    private void megjEpit(LinearLayout tart) {
+        megjLap = new LinearLayout(this);
+        megjLap.setOrientation(LinearLayout.VERTICAL);
+        megjLap.setVisibility(View.GONE);
+        megjGorg = new android.widget.ScrollView(this);
+        megjGorg.setVerticalScrollBarEnabled(false);
+        megjGorg.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        megjOlvas = new TextView(this);
+        megjOlvas.setTextColor(SOTET);
+        megjOlvas.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.037f);
+        megjOlvas.setLineSpacing(0, 1.15f);
+        megjOlvas.setTextIsSelectable(true);
+        megjOlvas.setPadding(0, Math.round(w * 0.02f), 0, Math.round(w * 0.02f));
+        megjGorg.addView(megjOlvas);
+        megjLap.addView(megjGorg, new LinearLayout.LayoutParams(-1, 0, 1));
+        megjSzerk = mezo(false);
+        megjLap.addView(megjSzerk, new LinearLayout.LayoutParams(-1, 0, 1));
+        megjGomb = new TextView(this);
+        megjGomb.setTypeface(kozepes);
+        megjGomb.setTextColor(0xFFF4EEF8);
+        megjGomb.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.036f);
+        megjGomb.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(w * 0.05f);
+        g.setColor(SOTET);
+        megjGomb.setBackground(g);
+        megjGomb.setPadding(Math.round(w * 0.07f), 0, Math.round(w * 0.07f), 0);
+        megjGomb.setOnClickListener(v -> { if (megjIras) { megjMent(); megjMod(false); } else megjMod(true); });
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, Math.round(w * 0.1f));
+        glp.gravity = Gravity.END;
+        glp.topMargin = Math.round(w * 0.03f);
+        megjLap.addView(megjGomb, glp);
+        tart.addView(megjLap, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void megjNyit() {
+        megjEredeti = TulMegj.szoveg(this, kartyaHaz, kartyaAlb.optString("id"));
+        megjOlvas.setText(megjEredeti);
+        megjSzerk.setText(megjEredeti);
+        szint = 4;
+        mutat();
+        megjMod(megjEredeti.isEmpty()); // üresen rögtön írni lehet
+    }
+
+    private void megjMod(boolean iras) {
+        megjIras = iras;
+        megjGorg.setVisibility(iras ? View.GONE : View.VISIBLE);
+        megjSzerk.setVisibility(iras ? View.VISIBLE : View.GONE);
+        megjGomb.setText(iras ? "Mentés" : "Szerkesztés");
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (iras) {
+            megjSzerk.requestFocus();
+            megjSzerk.setSelection(megjSzerk.length());
+            imm.showSoftInput(megjSzerk, 0);
+        } else {
+            imm.hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
+            megjOlvas.setText(megjEredeti);
+        }
+    }
+
+    /** Mentés a telefonon, feltöltés a háttérben (net nélkül később). */
+    private void megjMent() {
+        String uj = megjSzerk.getText().toString().trim();
+        if (uj.equals(megjEredeti)) return;
+        megjEredeti = uj;
+        TulMegj.ment(this, kartyaHaz, kartyaAlb.optString("id"), kartyaNev(), uj);
+        new Thread(() -> { try { TulMegj.frissit(this); } catch (Exception ignored) { } }).start();
+    }
+
+    /** Vissza: írás közben a változás mentődik (mint a jegyzeteknél), aztán a kártya. */
+    private void megjBezar() {
+        if (megjIras) megjMent();
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(megjLap.getWindowToken(), 0);
+        szint = 2;
+        mutat();
+    }
+
     // ---------- egyenlegek ----------
 
     private static final int PIROS = 0xFF9B1C3A, ZOLD = 0xFF2F6B3A;
@@ -677,7 +826,10 @@ public class TulajdonosokActivity extends Activity {
                     LinearLayout ket = new LinearLayout(TulajdonosokActivity.this);
                     ket.setOrientation(LinearLayout.VERTICAL);
                     JSONArray nv = a.optJSONArray("nevek");
-                    ket.addView(szoveg(nv != null && nv.length() > 0 ? TextUtils.join(", ", jsonLista(nv)) : "", serif, SOTET, 0.035f));
+                    LinearLayout nsor = new LinearLayout(TulajdonosokActivity.this);
+                    nsor.setGravity(Gravity.CENTER_VERTICAL);
+                    nevKonyvvel(nsor, nv != null && nv.length() > 0 ? TextUtils.join(", ", jsonLista(nv)) : "", 0.035f, TulMegj.van(TulajdonosokActivity.this, h.optString("nev"), a.optString("id")));
+                    ket.addView(nsor, new LinearLayout.LayoutParams(-1, -2));
                     String hely = (a.optString("lep").isEmpty() ? "" : a.optString("lep") + " ") + a.optString("emelet");
                     TextView al = szoveg(h.optString("nev") + (hely.trim().isEmpty() ? "" : " · " + hely.trim()), null, SZURKE, 0.028f);
                     al.setPadding(0, Math.round(w * 0.006f), 0, 0);
@@ -696,7 +848,7 @@ public class TulajdonosokActivity extends Activity {
                     JSONObject a = (JSONObject) s[1];
                     if (emSzel > 0) sor.addView(szoveg((String) s[2], szuk, SZURKE, EM_MERET), new LinearLayout.LayoutParams(emSzel, -2));
                     if (ajSzel > 0) sor.addView(szoveg((String) s[3], szuk, SZURKE, 0.028f), new LinearLayout.LayoutParams(ajSzel, -2));
-                    sor.addView(szoveg((String) s[4], serif, SOTET, 0.034f), new LinearLayout.LayoutParams(0, -2, 1));
+                    nevKonyvvel(sor, (String) s[4], 0.034f, (Boolean) s[5] && TulMegj.van(TulajdonosokActivity.this, hazak.optJSONObject(hazIdx).optString("nev"), a.optString("id")));
                     if ((Boolean) s[5]) ikonok(sor, a);
                     break;
                 }
