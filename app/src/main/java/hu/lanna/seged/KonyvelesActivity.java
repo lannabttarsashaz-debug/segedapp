@@ -233,6 +233,16 @@ public class KonyvelesActivity extends Activity {
             });
         }
 
+        /** A telefonos Tulajdonosi adatok (egyenlegközlővel) a megadott ház lakásaival. */
+        @JavascriptInterface
+        public void tulajdonosok(String haz) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(KonyvelesActivity.this, TulajdonosokActivity.class);
+                if (haz != null && !haz.isEmpty()) i.putExtra("haz", haz);
+                startActivity(i);
+            });
+        }
+
         @JavascriptInterface
         public void kulsoNyit(String url) {
             runOnUiThread(() -> kulso(url));

@@ -183,6 +183,7 @@ public class TulajdonosokActivity extends Activity {
                     .setPositiveButton("Elvetem", (d, i) -> levelBezar())
                     .setNegativeButton("Mégse", null).show();
         } else if (szint == 2) { szint = kartyaHonnan; mutat(); }
+        else if (szint == 1 && hazbolNyitva) finish();
         else if (szint == 1) { szint = 0; mutat(); }
         else finish();
     }
@@ -309,7 +310,14 @@ public class TulajdonosokActivity extends Activity {
     }
 
     /** A hívókártyáról: egyből ennek a tulajdonosnak a kártyája. */
+    private boolean hazbolNyitva;
+
     private void nyitKartya(String haz, String alb) {
+        if (haz != null && alb == null) { // Könyvelésből: a ház lakásai (Kira 2026-12-16)
+            for (int i = 0; i < hazak.length(); i++)
+                if (haz.equals(hazak.optJSONObject(i).optString("nev"))) { hazIdx = i; hazbolNyitva = true; szint = 1; mutat(); return; }
+            return;
+        }
         if (haz == null || alb == null) return;
         for (int i = 0; i < hazak.length(); i++) {
             JSONObject h = hazak.optJSONObject(i);
