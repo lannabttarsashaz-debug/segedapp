@@ -42,6 +42,7 @@ public class FooldalActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        KepWidget.mindFrissit(this);
         getWindow().setStatusBarColor(0xFF10042A);
         getWindow().setNavigationBarColor(0xFF0E0322);
 

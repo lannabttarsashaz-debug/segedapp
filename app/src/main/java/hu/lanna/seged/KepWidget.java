@@ -3,6 +3,7 @@ package hu.lanna.seged;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.widget.RemoteViews;
@@ -20,6 +21,21 @@ public abstract class KepWidget extends AppWidgetProvider {
         r.setOnClickPendingIntent(R.id.w_kep, PendingIntent.getActivity(c, kod(), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.updateAppWidget(ids, r);
+    }
+
+    /**
+     * Minden képes widget koppintását újra beállítja. App-frissítés után a régi beállítás elveszhet, és akkor a
+     * widget csak „megnyitja az appot” (főoldal / ahol éppen állt) — Kira 2026-12-16. Frissítéskor és app-nyitáskor fut.
+     */
+    static void mindFrissit(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        for (KepWidget w : new KepWidget[]{new UjJegyzet(), new Tulajdonosok(), new Szamlafoto()}) {
+            try {
+                int[] ids = m.getAppWidgetIds(new ComponentName(c, w.getClass()));
+                if (ids != null && ids.length > 0) w.onUpdate(c, m, ids);
+            } catch (Exception ignored) { }
+        }
+        try { JegyzetWidget.frissit(c); } catch (Exception ignored) { }
     }
 
     /** Új jegyzet: üres jegyzet írásra. */
