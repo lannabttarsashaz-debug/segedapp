@@ -10,5 +10,6 @@ public class Indulaskor extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         SzinkronJob.utemez(c);
         KepWidget.mindFrissit(c);
+        ReggelSzolgalat.indit(c);
     }
 }

@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -131,6 +133,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Reggeli lap: éjfél után az első feloldáskor feljön a nap (Kira 2026-12-17) -->
+        <activity android:name=".ReggelActivity" android:exported="false" android:theme="@style/TemaFo"
+            android:excludeFromRecents="true" android:taskAffinity="hu.lanna.seged.reggel" />
+        <service android:name=".ReggelSzolgalat" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Az első telefonfeloldás figyelése a reggeli napi laphoz" />
+        </service>
 
         <service
             android:name=".SzinkronJob"
